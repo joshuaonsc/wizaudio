@@ -41,6 +41,11 @@ the build id and is logged by the launcher (PatchClient/Bank?/
 WizardLauncher.Log*.txt, "UrlPrefix=..."); the build id is also in
 Bin/revision.dat.
 
+Listening page: every run also writes Listen.html into the output folder, a
+self-contained offline page for browsing and playing the result. Its layout
+and script live in listen_page.html next to this file; only the list of
+sounds is filled in here (see page_data and render_page).
+
 Safety: nothing under the install is ever opened for writing. On Windows
 every source file is opened with GENERIC_READ and FILE_SHARE_READ|WRITE|
 DELETE, so the launcher or the game can keep writing, replacing or deleting
@@ -66,11 +71,17 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import closing
 from urllib.parse import quote, urlsplit
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 CATEGORIES = ("music", "sfx", "dialogue")
 STATE_DIR = ".wizaudio"
 MANIFEST_NAME = "_manifest.csv"
+# the offline listening page: its layout and script live in listen_page.html
+# next to this file, and only the list of sounds is filled in here
+PAGE_NAME = "Listen.html"
+PAGE_TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "listen_page.html")
+PAGE_PLACEHOLDER = "__DATA__"
 
 
 class WizError(Exception):
@@ -299,6 +310,101 @@ def category(wad, name):
 
 
 # --------------------------------------------------------------------------
+# playing time, read from the audio data itself (for the listening page)
+
+def _wav_ms(d):
+    u32 = ">I" if d[:4] == b"RIFX" else "<I"
+    pos, rate, n = 12, 0, len(d)
+    while pos + 8 <= n:
+        (size,) = struct.unpack_from(u32, d, pos + 4)
+        if d[pos:pos + 4] == b"fmt ":
+            (rate,) = struct.unpack_from(u32, d, pos + 16)  # bytes per second
+        elif d[pos:pos + 4] == b"data":
+            size = min(size, n - pos - 8)
+            return int(round(size * 1000.0 / rate)) if rate else None
+        pos += 8 + size + (size & 1)
+    return None
+
+
+def _ogg_ms(d):
+    body = 27 + d[26]  # the first page's payload starts after its segment table
+    if d[body:body + 7] == b"\x01vorbis":
+        (rate,) = struct.unpack_from("<I", d, body + 12)
+        skip = 0
+    elif d[body:body + 8] == b"OpusHead":
+        rate = 48000
+        (skip,) = struct.unpack_from("<H", d, body + 10)
+    else:
+        return None
+    if not rate:
+        return None
+    # the last page that finishes a packet says how many samples there are
+    pos = d.rfind(b"OggS")
+    while pos != -1:
+        if pos + 14 <= len(d) and d[pos + 4] == 0:
+            (granule,) = struct.unpack_from("<q", d, pos + 6)
+            if granule >= 0:
+                return int(round(max(granule - skip, 0) * 1000.0 / rate))
+        pos = d.rfind(b"OggS", 0, pos) if pos else -1
+    return None
+
+
+def _mp3_ms(d):
+    n, pos = len(d), 0
+    if d[:3] == b"ID3" and n >= 10:
+        pos = 10 + ((d[6] & 0x7F) << 21 | (d[7] & 0x7F) << 14
+                    | (d[8] & 0x7F) << 7 | (d[9] & 0x7F))
+        if d[5] & 0x10:
+            pos += 10
+    end = n - 128 if n >= 128 and d[n - 128:n - 125] == b"TAG" else n
+    # the first real frame: a valid header that is followed by another one
+    # (or, for a one-frame file, that starts where the audio should and ends
+    # where it ends)
+    first, limit = pos, min(end - 4, pos + 65536)
+    while pos <= limit:
+        flen = mpeg_frame_len(d, pos)
+        if flen and (mpeg_frame_len(d, pos + flen)
+                     or (pos == first and pos + flen >= end)):
+            break
+        pos += 1
+    else:
+        return None
+    b1, b2, b3 = d[pos + 1], d[pos + 2], d[pos + 3]
+    ver, layer = (b1 >> 3) & 3, 4 - ((b1 >> 1) & 3)
+    rate = _MPEG_SR[ver][(b2 >> 2) & 3]
+    per_frame = 384 if layer == 1 else (1152 if layer == 2 or ver == 3 else 576)
+    mono = (b3 >> 6) == 3
+    side = (17 if mono else 32) if ver == 3 else (9 if mono else 17)
+    x = pos + 4 + (0 if b1 & 1 else 2) + side
+    frames = 0
+    if d[x:x + 4] in (b"Xing", b"Info"):
+        (flags,) = struct.unpack_from(">I", d, x + 4)
+        if flags & 1:
+            (frames,) = struct.unpack_from(">I", d, x + 8)
+    elif d[pos + 36:pos + 40] == b"VBRI":
+        (frames,) = struct.unpack_from(">I", d, pos + 50)
+    if frames:
+        return int(round(frames * per_frame * 1000.0 / rate))
+    # no frame count in the file: assume the first frame's bit rate throughout
+    bitrate = _MPEG_BR[(1 if ver == 3 else 2, layer)][b2 >> 4] * 1000
+    return int(round((end - pos) * 8000.0 / bitrate)) if bitrate else None
+
+
+def duration_ms(data):
+    """Playing time of one audio file in milliseconds, or None if it cannot be
+    told. Exact for WAV and Ogg; for MP3 it is exact when the file carries a
+    frame count and otherwise estimated from the bit rate."""
+    try:
+        if data[:4] in (b"RIFF", b"RIFX") and data[8:12] == b"WAVE":
+            return _wav_ms(data)
+        if data[:4] == b"OggS":
+            return _ogg_ms(data)
+        return _mp3_ms(data)
+    except (struct.error, IndexError, KeyError, ZeroDivisionError):
+        return None
+
+
+# --------------------------------------------------------------------------
 # output paths (stored with forward slashes, relative to the output folder)
 
 _INVALID = re.compile(r'[<>:"|?*\x00-\x1f]')
@@ -371,11 +477,11 @@ def out_size(out_root, rel):
 
 AUDIO_COLS = ("wad", "idx", "name", "ext", "offset", "stored", "size",
               "is_zip", "crc", "status", "fmt", "out_rel", "source", "by_ext",
-              "updated", "adler")
+              "updated", "adler", "duration_ms")
 AUDIO_INSERT = ("INSERT OR REPLACE INTO audio(%s) VALUES(%s)"
                 % (", ".join(AUDIO_COLS), ",".join("?" * len(AUDIO_COLS))))
-PREV_SQL = ("SELECT name, crc, size, status, fmt, out_rel, source, adler "
-            "FROM audio WHERE wad=?")
+PREV_SQL = ("SELECT name, crc, size, status, fmt, out_rel, source, adler, "
+            "duration_ms FROM audio WHERE wad=?")
 
 
 def open_state(out_root, create=True):
@@ -391,7 +497,8 @@ def open_state(out_root, create=True):
             wad TEXT, idx INTEGER, name TEXT, ext TEXT, offset INTEGER,
             stored INTEGER, size INTEGER, is_zip INTEGER, crc INTEGER,
             status TEXT, fmt TEXT, out_rel TEXT, source TEXT, by_ext INTEGER,
-            updated REAL, adler INTEGER, PRIMARY KEY(wad, idx));
+            updated REAL, adler INTEGER, duration_ms INTEGER,
+            PRIMARY KEY(wad, idx));
         CREATE TABLE IF NOT EXISTS wadscan(
             wad TEXT PRIMARY KEY, fsize INTEGER, mtime_ns INTEGER,
             nfiles INTEGER, naudio INTEGER, nsniffed INTEGER,
@@ -406,8 +513,8 @@ def open_state(out_root, create=True):
         CREATE TABLE IF NOT EXISTS ondisk(wad TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
     """)
-    for table, col in (("audio", "adler"), ("wadscan", "jend"),
-                       ("wadscan", "jcrc")):
+    for table, col in (("audio", "adler"), ("audio", "duration_ms"),
+                       ("wadscan", "jend"), ("wadscan", "jcrc")):
         if col not in [r[1] for r in db.execute("PRAGMA table_info(%s)" % table)]:
             db.execute("ALTER TABLE %s ADD COLUMN %s INTEGER" % (table, col))
     db.commit()
@@ -423,11 +530,11 @@ def get_meta(db, key, default=None):
     return r[0] if r else default
 
 
-def _row(wad, idx, entry, status, fmt, rel, source, by_ext, adler):
+def _row(wad, idx, entry, status, fmt, rel, source, by_ext, adler, dur=None):
     name, off, size, zsize, is_zip, crc = entry
     return (wad, idx, name, ext_of(name), off, zsize if is_zip else size,
             size, int(bool(is_zip)), crc, status, fmt, rel, source,
-            int(bool(by_ext)), time.time(), adler)
+            int(bool(by_ext)), time.time(), adler, dur)
 
 
 def _carry(prev, entry, out_root):
@@ -700,7 +807,8 @@ def _extract_wad(gamedata, wad, out_root, db, deep, stats):
                 rel = norm_rel(p[5]) if p[5] else None
                 if rel:
                     used.setdefault(rel.lower(), idx)
-                rows.append(_row(wad, idx, e, p[3], p[4], rel, p[6], by_ext, p[7]))
+                rows.append(_row(wad, idx, e, p[3], p[4], rel, p[6], by_ext,
+                                 p[7], p[8]))
                 if p[3] == "ok":
                     stats["kept"] += 1
                 continue
@@ -737,13 +845,16 @@ def _extract_wad(gamedata, wad, out_root, db, deep, stats):
                 f.seek(off)
                 status, data, adler = decode_entry(f.read(stored), stored,
                                                    size, is_zip, crc)
+            dur = None
             if status == "ok":
                 fmt = sniff(data[:64]) or ("empty" if not data else "unknown")
                 write_out(out_root, rel, data)
                 stats["written"] += 1
                 stats["written_bytes"] += len(data)
                 source = "install"
-            rows.append(_row(wad, idx, e, status, fmt, rel, source, by_ext, adler))
+                dur = duration_ms(data) or 0
+            rows.append(_row(wad, idx, e, status, fmt, rel, source, by_ext,
+                             adler, dur))
     with db:
         db.execute("DELETE FROM audio WHERE wad=?", (wad,))
         db.executemany(AUDIO_INSERT, rows)
@@ -1036,7 +1147,8 @@ def _plan_remote_rows(name, entries, prev, out_root):
             rel = norm_rel(p[5]) if p[5] else None
             if rel:
                 used[rel.lower()] = i
-            rows.append(_row(name, i, e, p[3], p[4], rel, p[6], is_audio, p[7]))
+            rows.append(_row(name, i, e, p[3], p[4], rel, p[6], is_audio,
+                             p[7], p[8]))
         else:
             fresh.append((i, e, is_audio))
     for i, e, is_audio in fresh:
@@ -1198,14 +1310,18 @@ def stage_download(out_root, db, remote, base_url, cats, workers=4,
                                     name + EXT_FOR_FMT.get(fmt, "")), i)
                 elif status != "absent":
                     stats["bad_files"] += 1
+                dur = None
                 if status == "ok":
                     write_out(out_root, rel, data)
                     source = "cdn"
                     stats["written"] += 1
                     stats["written_bytes"] += len(data)
+                    dur = duration_ms(data) or 0
                 db.execute("UPDATE audio SET status=?, fmt=?, out_rel=?, "
-                           "source=?, adler=?, updated=? WHERE wad=? AND idx=?",
-                           (status, fmt, rel, source, adler, time.time(), wad, i))
+                           "source=?, adler=?, updated=?, duration_ms=? "
+                           "WHERE wad=? AND idx=?",
+                           (status, fmt, rel, source, adler, time.time(), dur,
+                            wad, i))
             if time.time() - last > 5 or ti == len(tasks):
                 db.commit()
                 last = time.time()
@@ -1297,9 +1413,10 @@ def stage_verify(out_root, db, prune=False, log=print):
              "failed_examples": [], "untracked": 0, "untracked_examples": [],
              "pruned": 0}
     tracked = set()
-    rows = db.execute("SELECT wad, idx, name, size, is_zip, crc, out_rel, adler "
-                      "FROM audio WHERE status='ok' ORDER BY out_rel").fetchall()
-    for wad, idx, name, size, is_zip, crc, rel, adler in rows:
+    rows = db.execute("SELECT wad, idx, name, size, is_zip, crc, out_rel, adler, "
+                      "duration_ms FROM audio WHERE status='ok' "
+                      "ORDER BY out_rel").fetchall()
+    for wad, idx, name, size, is_zip, crc, rel, adler, dur in rows:
         rel = norm_rel(rel)
         tracked.add(rel.lower())
         why = None
@@ -1325,6 +1442,10 @@ def stage_verify(out_root, db, prune=False, log=print):
         else:
             stats["verified"] += 1
             stats["verified_bytes"] += size
+            if dur is None:
+                # extracted by a version that did not record playing times
+                db.execute("UPDATE audio SET duration_ms=? WHERE wad=? AND idx=?",
+                           (duration_ms(data) or 0, wad, idx))
     db.commit()
     root = long_path(out_root)
     for d, dirs, files in os.walk(root):
@@ -1364,18 +1485,85 @@ def stage_manifest(out_root, db, log=print):
     with open(path, "w", newline="", encoding="utf-8-sig") as o:
         w = csv.writer(o)
         w.writerow(["archive", "path_in_archive", "category", "format",
-                    "bytes", "status", "source", "extracted_to"])
-        for wad, name, fmt, size, status, source, rel, by_ext in db.execute(
-                "SELECT wad, name, fmt, size, status, source, out_rel, by_ext "
-                "FROM audio WHERE status <> 'not_audio' ORDER BY wad, name"):
+                    "bytes", "status", "source", "extracted_to",
+                    "duration_ms"])
+        for wad, name, fmt, size, status, source, rel, by_ext, dur in db.execute(
+                "SELECT wad, name, fmt, size, status, source, out_rel, by_ext, "
+                "duration_ms FROM audio WHERE status <> 'not_audio' "
+                "ORDER BY wad, name"):
             st = label.get(status, status)
             if not by_ext and status != "ok":
                 st = "unexamined"  # no extension and not downloaded yet
             w.writerow([wad, name, category(wad, name), fmt or "", size, st,
-                        source or "", norm_rel(rel) if status == "ok" else ""])
+                        source or "", norm_rel(rel) if status == "ok" else "",
+                        dur if status == "ok" and dur else ""])
             n += 1
     log("manifest: %s (%d rows)" % (path, n))
     return {"rows": n, "path": path}
+
+
+def page_data(db):
+    """The list the listening page works from: every extracted file, grouped
+    by folder so that each folder path is stored once."""
+    folders, index, items = [], {}, []
+    for wad, name, rel, size, dur in db.execute(
+            "SELECT wad, name, out_rel, size, duration_ms FROM audio "
+            "WHERE status='ok' AND out_rel IS NOT NULL"):
+        rel = norm_rel(rel)
+        folder, _, fname = rel.rpartition("/")
+        items.append((folder.lower(), fname.lower(), folder, fname, dur or 0,
+                      size, CATEGORIES.index(category(wad, name))))
+    items.sort()
+    rows = []
+    for _fl, _nl, folder, fname, dur, size, cat in items:
+        fi = index.get(folder)
+        if fi is None:
+            fi = index[folder] = len(folders)
+            folders.append(folder)
+        rows.append([fi, fname, dur, size, cat])
+    return {"build": get_meta(db, "build") or "", "categories": list(CATEGORIES),
+            "folders": folders, "items": rows}
+
+
+def render_page(data, template_path=None):
+    """The finished page as bytes: the template with the list filled in."""
+    with open(template_path or PAGE_TEMPLATE, "r", encoding="utf-8",
+              newline="") as f:
+        template = f.read()
+    if template.count(PAGE_PLACEHOLDER) != 1:
+        raise WizError("listen_page.html must contain %s exactly once"
+                       % PAGE_PLACEHOLDER)
+    # "<" is escaped so that no file name can end the block that holds the data
+    blob = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
+    return (template.replace(PAGE_PLACEHOLDER, blob)
+            .replace("\r\n", "\n").encode("utf-8"))
+
+
+def stage_page(out_root, db, log=print, template_path=None):
+    """Write (or refresh) Listen.html, the offline listening page, in the
+    output folder. The file is left alone when nothing in it would change."""
+    template_path = template_path or PAGE_TEMPLATE
+    path = os.path.join(out_root, PAGE_NAME)
+    if not os.path.isfile(template_path):
+        log("listening page skipped: %s is not next to wizaudio.py"
+            % os.path.basename(template_path))
+        return {"written": False, "reason": "template missing", "path": path}
+    data = page_data(db)
+    page = render_page(data, template_path)
+    old = None
+    if os.path.isfile(long_path(path)):
+        with open(long_path(path), "rb") as f:
+            old = f.read()
+    changed = old != page
+    if changed:
+        tmp = long_path(path + ".part")
+        with open(tmp, "wb") as o:
+            o.write(page)
+        os.replace(tmp, long_path(path))
+    log("listening page: %s (%d sounds%s)"
+        % (path, len(data["items"]), "" if changed else ", unchanged"))
+    return {"written": True, "changed": changed, "path": path,
+            "sounds": len(data["items"]), "bytes": len(page)}
 
 
 def build_summary(db):
@@ -1533,7 +1721,16 @@ def cmd_rip(args, log):
                 log=log)
         run["verify"] = stage_verify(out_root, db, prune=args.prune, log=log)
         run["manifest"] = stage_manifest(out_root, db, log=log)
+        if not args.no_page:
+            run["page"] = stage_page(out_root, db, log=log)
         return _finish(out_root, db, run, log)
+
+
+def cmd_page(args, log):
+    out_root = os.path.abspath(args.out)
+    with closing(open_state(out_root, create=False)) as db:
+        result = stage_page(out_root, db, log=log)
+    return 0 if result["written"] else 1
 
 
 def cmd_extract(args, log):
@@ -1631,6 +1828,8 @@ def build_parser():
     p.add_argument("--deep", action="store_true",
                    help="look for audio inside every file type (slower)")
     p.add_argument("--only", metavar="REGEX", help="only archives matching this")
+    p.add_argument("--no-page", action="store_true",
+                   help="do not write Listen.html, the listening page")
     p.set_defaults(fn=cmd_rip)
 
     p = sub.add_parser("extract", help="stage 1: extract what is on disk")
@@ -1659,6 +1858,11 @@ def build_parser():
     p = sub.add_parser("manifest", help="stage 4: rewrite _manifest.csv")
     common(p, install=False)
     p.set_defaults(fn=cmd_manifest)
+
+    p = sub.add_parser("page", help="stage 5: write or refresh Listen.html, "
+                                    "the offline listening page")
+    common(p, install=False)
+    p.set_defaults(fn=cmd_page)
 
     p = sub.add_parser("status", help="show what the output folder holds")
     common(p, install=False)

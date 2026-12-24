@@ -62,6 +62,38 @@ def wav(seed, n=4000):
             + b"data" + struct.pack("<I", n) + body)
 
 
+def ogg_page(granule, payload, seq=0, flags=0):
+    segs, n = [], len(payload)
+    while n >= 255:
+        segs.append(255)
+        n -= 255
+    segs.append(n)
+    return (b"OggS\x00" + bytes([flags]) + struct.pack("<qIII", granule, 1, seq, 0)
+            + bytes([len(segs)]) + bytes(segs) + payload)
+
+
+def ogg_vorbis(rate, samples):
+    """A structurally real Ogg Vorbis file (the audio packets are noise)."""
+    ident = b"\x01vorbis" + struct.pack("<IBIiiiB", 0, 1, rate, 0, 0, 0, 0xB8) + b"\x01"
+    return (ogg_page(0, ident, 0, 2) + ogg_page(0, b"\x03vorbis" + noise("c", 40), 1)
+            + ogg_page(samples // 2, noise("a", 300), 2)
+            + ogg_page(-1, noise("mid-packet", 120), 3)
+            + ogg_page(samples, noise("b", 300), 4, 4))
+
+
+def ogg_opus(samples_48k, pre_skip=312):
+    head = b"OpusHead" + struct.pack("<BBHIhB", 1, 2, pre_skip, 44100, 0, 0)
+    return (ogg_page(0, head, 0, 2) + ogg_page(0, b"OpusTags" + noise("t", 20), 1)
+            + ogg_page(samples_48k + pre_skip, noise("o", 200), 2, 4))
+
+
+def mp3_xing(frames, kind=b"Xing"):
+    # first frame: MPEG-1 Layer III stereo, so the VBR header sits 32 bytes in
+    first = b"\xff\xfb\x90\x00" + bytes(32) + kind + struct.pack(">II", 1, frames)
+    first += bytes(417 - len(first))
+    return first + mp3_bare("after-xing", 3)
+
+
 def utf16_text(text):
     return b"\xff\xfe" + text.encode("utf-16-le")
 
@@ -619,12 +651,117 @@ class AfterAPatch(Base):
         self.assertTrue(all(W.build_summary(db)["complete"].values()))
 
 
+class ListeningPage(Base):
+    def page_text(self):
+        with open(os.path.join(self.fx.out, W.PAGE_NAME), encoding="utf-8", newline="") as f:
+            return f.read()
+
+    def page_list(self, text=None):
+        m = re.search(r'<script type="application/json" id="data">(.*?)</script>',
+                      text or self.page_text(), re.S)
+        return json.loads(m.group(1))
+
+    def full_rip(self):
+        server = self.cdn()
+        db = self.db()
+        remote, _s = self.extract(db)
+        self.download(db, remote, server.url, set(W.CATEGORIES))
+        return db
+
+    def test_page_lists_exactly_what_was_extracted(self):
+        db = self.full_rip()
+        r = W.stage_page(self.fx.out, db, log=quiet)
+        self.assertEqual((r["written"], r["changed"], r["sounds"]), (True, True, 15))
+        text = self.page_text()
+        # one self-contained file: the list is filled in and nothing points at the network
+        self.assertNotIn(W.PAGE_PLACEHOLDER, text)
+        self.assertNotIn("http://", text)
+        self.assertNotIn("https://", text)
+        self.assertNotIn("\r", text)
+        data = self.page_list(text)
+        self.assertEqual(data["build"], BUILD)
+        self.assertEqual(data["categories"], list(W.CATEGORIES))
+        listed = {}
+        for folder, name, dur, size, cat in data["items"]:
+            listed[data["folders"][folder] + "/" + name] = (dur, size, data["categories"][cat])
+        self.assertEqual(set(listed), self.fx.out_files())
+        # each folder path is stored once
+        self.assertEqual(len(data["folders"]), len(set(data["folders"])))
+        self.assertEqual(listed["Music-WorldData/WC/Theme.mp3"][2], "music")
+        self.assertEqual(listed["Darkmoor-WorldData/Sound/Music/DM_Theme.mp3"][2], "music")
+        self.assertEqual(listed["Sound_Dialogue_DM-WorldData/Sound/Dialogue/Boo_01.mp3"][2], "dialogue")
+        self.assertEqual(listed["Sound_Dynamic-WorldData/Sound/Ambient/Bugs_LP_01.wav"][2], "sfx")
+        # playing time and size come from the files themselves
+        wind = wav("wind")
+        self.assertEqual(listed["Sound_Dynamic-WorldData/Sound/Ambient/Wind.wav"],
+                         (round((len(wind) - 44) * 1000 / 44100), len(wind), "sfx"))
+        self.assertEqual(listed["Sound_Dynamic-WorldData/Sound/Bare.mp3"][0], W.duration_ms(mp3_bare("bare")))
+        # the page is not a stray file: verifying and pruning leave it alone
+        v = W.stage_verify(self.fx.out, db, prune=True, log=quiet)
+        self.assertEqual((v["untracked"], v["failed"]), (0, 0))
+        self.assertEqual(self.page_text(), text)
+
+    def test_page_is_rewritten_only_when_the_list_changes(self):
+        db = self.full_rip()
+        W.stage_page(self.fx.out, db, log=quiet)
+        path = os.path.join(self.fx.out, W.PAGE_NAME)
+        stamp = os.stat(path).st_mtime_ns
+        r = W.stage_page(self.fx.out, db, log=quiet)
+        self.assertEqual((r["written"], r["changed"]), (True, False))
+        self.assertEqual(os.stat(path).st_mtime_ns, stamp)
+        os.remove(os.path.join(self.fx.out, "Root", "Sound", "Menu.mp3"))
+        W.stage_verify(self.fx.out, db, log=quiet)   # notices the missing file
+        r = W.stage_page(self.fx.out, db, log=quiet)
+        self.assertEqual((r["changed"], r["sounds"]), (True, 14))
+        self.assertNotIn("Menu.mp3", self.page_text())
+
+    def test_a_file_name_cannot_break_out_of_the_data_block(self):
+        data = {"build": "", "categories": list(W.CATEGORIES),
+                "folders": ["A/</script><script>alert(1)</script>"],
+                "items": [[0, "x<y>&z.mp3", 0, 1, 1]]}
+        text = W.render_page(data).decode("utf-8")
+        self.assertEqual(text.count("</script>"), 2)   # the data block and the page's own script
+        self.assertEqual(self.page_list(text), data)
+
+    def test_missing_template_skips_the_page_without_failing(self):
+        db = self.db()
+        self.extract(db)
+        r = W.stage_page(self.fx.out, db, log=quiet,
+                         template_path=os.path.join(self.tmp, "not-here.html"))
+        self.assertFalse(r["written"])
+        self.assertFalse(os.path.exists(os.path.join(self.fx.out, W.PAGE_NAME)))
+
+    def test_older_output_gets_playing_times_when_verified(self):
+        db = self.db()
+        self.extract(db)
+        db.execute("UPDATE audio SET duration_ms=NULL")
+        db.commit()
+        W.stage_verify(self.fx.out, db, log=quiet)
+        got = dict(db.execute("SELECT out_rel, duration_ms FROM audio WHERE status='ok'"))
+        self.assertEqual(got["Sound_Dynamic-WorldData/Sound/Ambient/Wind.wav"],
+                         round((len(wav("wind")) - 44) * 1000 / 44100))
+        self.assertTrue(all(v is not None for v in got.values()))
+
+
 class CommandLine(Base):
     def run_cli(self, *argv):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = W.main(list(argv))
         return code, out.getvalue()
+
+    def test_page_command_and_no_page_switch(self):
+        code, text = self.run_cli("rip", "--install", self.fx.install, "--out", self.fx.out,
+                                  "--no-page")
+        self.assertEqual(code, 0, text)
+        page = os.path.join(self.fx.out, W.PAGE_NAME)
+        self.assertFalse(os.path.exists(page))
+        code, text = self.run_cli("page", "--out", self.fx.out)
+        self.assertEqual(code, 0, text)
+        self.assertTrue(os.path.exists(page))
+        self.assertIn("7 sounds", text)
+        code, text = self.run_cli("page", "--out", os.path.join(self.tmp, "never-ripped"))
+        self.assertEqual(code, 2)
 
     def test_rip_end_to_end(self):
         server = self.cdn()
@@ -648,6 +785,10 @@ class CommandLine(Base):
         with open(os.path.join(self.fx.out, W.MANIFEST_NAME), encoding="utf-8-sig") as f:
             rows = f.read().strip().splitlines()
         self.assertEqual(len(rows), 1 + 15)
+        self.assertTrue(rows[0].endswith(",duration_ms"))
+        # a normal run also leaves the listening page in the output folder
+        self.assertEqual(last["this_run"]["page"]["sounds"], 15)
+        self.assertTrue(os.path.isfile(os.path.join(self.fx.out, W.PAGE_NAME)))
         code, text = self.run_cli("status", "--out", self.fx.out, "--json")
         self.assertEqual(json.loads(text)["audio"]["music"]["extracted"], 4)
         self.assertEqual(self.fx.install_fingerprint(), before)
@@ -681,6 +822,27 @@ class Units(unittest.TestCase):
         self.assertIsNone(W.sniff(b"<xml>", strict=True))
         self.assertIsNone(W.sniff(b"RIFF\x10\x00\x00\x00AVI LIST", strict=True))
         self.assertIsNone(W.sniff(b"", strict=True))
+
+    def test_playing_time(self):
+        # WAV: exact, from the header (22,050 Hz 16-bit mono is 44,100 bytes a second)
+        self.assertEqual(W.duration_ms(wav("a", 44100)), 1000)
+        self.assertEqual(W.duration_ms(wav("a", 4410)), 100)
+        # Ogg: exact, from the last page that finishes a packet
+        self.assertEqual(W.duration_ms(ogg_vorbis(44100, 88200)), 2000)
+        self.assertEqual(W.duration_ms(ogg_vorbis(22050, 11025)), 500)
+        self.assertEqual(W.duration_ms(ogg_opus(96000)), 2000)
+        # MP3 with a frame count: exact (1,000 frames of 1,152 samples at 44.1 kHz)
+        self.assertEqual(W.duration_ms(mp3_xing(1000)), 26122)
+        self.assertEqual(W.duration_ms(mp3_xing(1000, b"Info")), 26122)
+        # MP3 without one: estimated from the bit rate, here within a few milliseconds
+        plain = mp3_bare("cbr", 40)
+        self.assertAlmostEqual(W.duration_ms(plain), 40 * 1152 * 1000 / 44100, delta=5)
+        tagged = b"ID3\x03\x00\x00\x00\x00\x00\x14" + bytes(20) + plain + b"TAG" + bytes(125)
+        self.assertEqual(W.duration_ms(tagged), W.duration_ms(plain))
+        # anything it cannot read is "unknown", never a guess or a crash
+        for junk in (b"", b"ID3", noise("junk", 5000), b"RIFF\x00\x00\x00\x00WAVE", b"OggS" + bytes(10),
+                     ogg("not-really", 500), utf16_text("hello " * 100)):
+            self.assertIsNone(W.duration_ms(junk))
 
     def test_category(self):
         self.assertEqual(W.category("Sound_Dialogue_GEN-WorldData.wad", "Sound/Dialogue/X.mp3"), "dialogue")

@@ -3,8 +3,10 @@
 Rip the sound effects, music and voice-over out of a Wizard101 install into
 ordinary `.mp3`, `.ogg` and `.wav` files, without modifying the install.
 
-It is one Python file that uses only the standard library. It reads the
-game's `.wad` archives itself, so no separate unpacker is needed.
+It is one Python file, plus one HTML template for the listening page, and
+uses only the standard library. It reads the game's `.wad` archives itself,
+so no separate unpacker is needed. Every run also writes `Listen.html`, an
+offline page for browsing and playing what was extracted.
 
 It has only been tested against an install made with KingsIsle's own
 Wizard101 launcher. The Steam version of the game has not been tested.
@@ -61,6 +63,10 @@ person and to an AI agent running the tool on someone's behalf.
   `--install`, but treat that as unverified.
 - Disk space. On the build above: about 4 GB for all music and sound
   effects, and about 5.5 GB more for all voice-over.
+- An output folder with a short path, such as `D:\wizard101-audio`. The
+  extraction works anywhere, but other programs, including the browser that
+  shows the listening page, cannot open files whose full path is longer
+  than 259 characters.
 
 ## Quick start
 
@@ -69,7 +75,7 @@ python wizaudio.py rip
 ```
 
 Extracts everything that is on disk, verifies it, writes the manifest and
-prints what is still missing. No network access.
+the listening page, and prints what is still missing. No network access.
 
 ```
 python wizaudio.py rip --download music sfx
@@ -89,6 +95,10 @@ variable, the Windows uninstall entry, or the standard folders. Otherwise
 pass `--install "D:\path\to\Wizard101"` (the folder that contains `Bin` and
 `Data`). Output goes to `.\wizard101-audio` unless you pass `--out`.
 
+When it has finished, open `Listen.html` in the output folder with a web
+browser to browse, search and play the result. See
+[The listening page](#the-listening-page).
+
 ## What `rip` does
 
 | # | Stage | Standalone command | What it does | Network |
@@ -97,17 +107,18 @@ pass `--install "D:\path\to\Wizard101"` (the folder that contains `Bin` and
 | 2 | Download (only with `--download`) | `download CAT...` | Fetches the file tables of archives that are not on disk, then the missing audio by byte range. Each file is checked against its checksum before it is written. | KingsIsle's patch server |
 | 3 | Verify | `verify` | Re-reads every output file and compares it with the archive's checksum. Reports output files that nothing accounts for. | None |
 | 4 | Manifest | `manifest` | Writes `_manifest.csv`, one row per audio entry in the game. | None |
+| 5 | Page | `page` | Writes or refreshes `Listen.html`, the offline listening page. | None |
 
-`rip` runs 1, then 2 if `--download` was given, then 3 and 4, and prints a
-summary. `status` prints that summary again without doing anything.
+`rip` runs 1, then 2 if `--download` was given, then 3, 4 and 5, and prints
+a summary. `status` prints that summary again without doing anything.
 
 If you run stages by hand, two rules apply:
 
 - `extract` comes first, and must be run again after every game patch.
   `download` only trusts an archive on disk if `extract` has read it since
   it last changed.
-- `download`, `verify`, `manifest` and `status` need the `.wizaudio` folder
-  that `extract` creates inside the output folder.
+- `download`, `verify`, `manifest`, `page` and `status` need the `.wizaudio`
+  folder that `extract` creates inside the output folder.
 
 An earlier version of this tool was six separate commands (`index`,
 `filelist`, `extract`, `fetch`, `verify`, `manifest`) that had to be run in
@@ -122,6 +133,7 @@ Instructions that mention those commands are obsolete.
 | `--out DIR` | all | Output folder. Default `./wizard101-audio`. |
 | `--download CAT...` | `rip` | Categories to fetch: `music`, `sfx`, `dialogue`, or `all`. |
 | `--prune` | `rip`, `verify` | Delete output files that no longer match the game. |
+| `--no-page` | `rip` | Do not write `Listen.html`. |
 | `--deep` | `rip`, `extract` | Look for audio inside every file type. Slower. By default the very common non-audio types (`.xml`, `.dds`, `.nif`, `.kf`, `.kfm`) are skipped. |
 | `--only REGEX` | `rip`, `extract`, `download` | Limit the run to archives whose file name matches. The summary will say the rip is incomplete. |
 | `--dry-run` | `download` | Report how much would be downloaded. Still fetches the small file tables. |
@@ -179,6 +191,7 @@ request of its own. A second run asks only for what is still missing.
 
 ```
 wizard101-audio/
+  Listen.html                    the listening page: open it in a web browser
   _manifest.csv
   .wizaudio/                     state and last_run.json; keep this folder
   Music-WorldData/WC/WizardCity2M.mp3
@@ -199,12 +212,16 @@ wizard101-audio/
   real format.
 
 **Manifest columns.** `archive`, `path_in_archive`, `category`, `format`,
-`bytes`, `status`, `source`, `extracted_to`.
+`bytes`, `status`, `source`, `extracted_to`, `duration_ms`.
 
 - `status` is `extracted`, `not_downloaded`, `unexamined` (no extension and
   not downloaded, so not yet known to be audio), or an error such as
   `crc_mismatch` or `damaged`.
 - `source` is `install` (read from disk) or `cdn` (downloaded).
+- `duration_ms` is the playing time, read from the file itself: exact for
+  WAV and Ogg, and for MP3 exact when the file carries a frame count and
+  otherwise estimated from its bit rate. It is empty for files that are not
+  extracted and for the few sounds the game ships with no audio in them.
 
 **Categories are rough.** They come from archive and folder names only:
 
@@ -251,6 +268,68 @@ Exit codes: `0` the run had no errors, `1` it finished with problems (listed
 under `problems`), `2` it could not start (bad arguments or a missing
 prerequisite), `130` interrupted.
 
+## The listening page
+
+Fifty thousand files in eleven hundred folders are slow to go through in a
+file manager. `Listen.html`, written into the output folder by every `rip`,
+is there to make that easier. Open it with a web browser:
+
+- **Browse.** The library is down the side: *Music and sound effects* (the
+  starting view), *Everything*, *Starred*, and then Music, Sound effects and
+  Voice-over, each listing the archives that hold such sounds. Choose an
+  archive and a second menu narrows it to one folder. Voice-over is half of
+  a full set, so it stays out of the way until you choose it.
+- **Search.** The box matches file, folder and archive names. Several words
+  must all match.
+- **Listen quickly.** Click a row to play. With **Play next automatically**
+  on, it walks down the list by itself. Space plays or pauses, the up and
+  down arrows move through the list, the left and right arrows skip five
+  seconds, `S` stars the current sound and `/` jumps to the search box.
+- **Sort.** Folder order, name, longest first or shortest first. Longest
+  first is a quick way to find music that the game keeps among its effects.
+- **Keep track.** Star the sounds you want to come back to. Sounds you have
+  played get a tick, and **Not played yet** hides them.
+- **Tools.** Check that the files in the list shown are present and open,
+  save your stars to a file or load them back, and export the list shown as
+  a spreadsheet.
+
+The page needs no internet connection and no server. It is a single file
+that finds each sound by its place next to it, so **you can copy the whole
+output folder to a USB drive or another computer and the page keeps working
+there**, as long as `Listen.html` stays beside the archive folders. You can
+also copy only some of the archive folders: sounds from the others then show
+as unavailable, and one missing file does not stop the list from playing on.
+
+After copying, open `Listen.html?check` to check every file, or use
+**Tools > Check that these files are here** for the list on screen. The
+check opens several files at once and can be stopped. On the full set of
+51,836 files it finished in about a minute.
+
+Things to know:
+
+- **On Windows, keep the output folder near the top of a drive.** Paths
+  inside the folder run to about 120 characters, and browsers, like most
+  programs, cannot open a file whose full path is longer than 259. A folder
+  such as `E:\wizard101-audio` is fine. During development the output sat
+  196 characters deep, and 37,222 of the 51,836 files could not be opened
+  by the page until the folder was reached through a shorter path. The page
+  notices this when it is opened and says how many sounds are affected. The
+  extractor itself is not affected by the limit.
+- Stars and "played" ticks are remembered by the browser on that computer.
+  To carry them somewhere else, use **Save my stars to a file** and load
+  that file on the other side.
+- Every file is MP3, Ogg Vorbis or plain WAV. Chrome, Edge and Firefox play
+  all three. Safari only gained Ogg support recently, so an older Safari
+  will not play the `.ogg` files, which include most of the newer music.
+- The page is rebuilt whenever a run changes what it lists. To rebuild it
+  yourself, for example for a folder extracted with an older version of
+  this tool, run `python wizaudio.py page`. Use `--no-page` on a normal run
+  if you do not want it.
+- `listen_page.html` must be next to `wizaudio.py`. Without it everything
+  else still works and the page is skipped with a note.
+- The page contains file names taken from your game data, so like the audio
+  it is for your own use and is not part of this repository.
+
 ## Updating after a game patch
 
 Patch with the launcher, close it, and run the same `rip` command again
@@ -259,6 +338,7 @@ with the same `--out`. The state in `.wizaudio` makes this incremental:
 - Files whose name, size and checksum are unchanged are left alone.
 - Changed and new files are extracted, or downloaded if you pass
   `--download`.
+- The listening page is rewritten if the list of sounds changed.
 - Files the game no longer has, and old versions of files whose new version
   has not been obtained yet, are reported as `untracked`. They stay in the
   output folder until you pass `--prune`.
@@ -279,6 +359,8 @@ everything from disk and downloads again whatever is not on disk.
 | `N output files failed verification` | A file in the output folder was changed or damaged. | Run `rip` again; it restores those files. |
 | `untracked` files reported | Left over from an older build. | Keep them, or remove them with `--prune`. |
 | Every category says `NO` after a plain `rip` | Expected. See point 1 at the top. | Add `--download`. |
+| `listening page skipped` | `listen_page.html` is not next to `wizaudio.py`. | Put the two files in the same folder and run `python wizaudio.py page`. |
+| The page says the sounds were not found, or many rows turn red | The page was moved out of the audio folder, only part of the set was copied, or the folder's path is too long for Windows. | Keep `Listen.html` beside the archive folders, and keep that folder near the top of a drive. |
 
 ## What it does to the install
 
@@ -313,6 +395,12 @@ not written. Run it again when the launcher has finished.
 - Never commit the output folder or any game file to a repository. The
   `.gitignore` here already excludes them.
 - Reuse the same `--out` folder for later runs and keep `.wizaudio` in it.
+- To let the person go through the result, point them to `Listen.html` in
+  the output folder. It is generated output: do not edit it by hand (edit
+  `listen_page.html` and run `page`) and do not commit it.
+- Choose an output folder with a short path. If the result has to be moved
+  or copied, move the whole folder, and afterwards have the person open
+  `Listen.html?check` there.
 
 ## How it works
 
@@ -322,6 +410,11 @@ the launcher's binary file list, and how the patch server is addressed. They
 were worked out from one live install. If a game update changes any of
 them, the tool fails with a message or a checksum mismatch. It does not
 write wrong files.
+
+`listen_page.html` holds the listening page's layout and script.
+`wizaudio.py` fills the list of sounds into it and writes the result as
+`Listen.html`. The page builds only the rows that are on screen, which is
+what lets it hold fifty thousand sounds.
 
 ## Tests
 
@@ -333,7 +426,15 @@ The tests build made-up archives in a temp folder and run a local stand-in
 for the patch server. They use no game data and contact no outside server.
 They cover extraction, placeholder detection, download by category, the
 server-node fallback, refusing a mismatched build, re-running after a
-patch, and hostile file names inside an archive.
+patch, hostile file names inside an archive, playing times, and what goes
+into the listening page.
+
+The page's behaviour in a browser is not covered by these tests. It was
+checked by hand against the full 51,836-file set: opened straight from the
+folder in Microsoft Edge 159, where its own file check opened every file,
+and exercised through a local test server in a second Chromium-based
+browser (playing each format, search, sorting, stars, the file check, and
+files made to look missing).
 
 ## Limitations
 
@@ -346,6 +447,9 @@ patch, and hostile file names inside an archive.
   non-audio extension would be found only with `--deep`, and only if it is
   on disk.
 - Category labels are heuristics. See [Output](#output).
+- The listening page has been tried in two Chromium-based browsers only.
+  It uses nothing unusual, so Chrome and Firefox should behave the same,
+  but that has not been checked, and Safari has not been tried at all.
 - The formats belong to the game and can change without notice.
 
 ## Legal

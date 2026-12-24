@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wizard101 sound library</title>
+<style>
+/* A fixed desk: library rail on the left, the working list in the middle, the
+   transport docked along the bottom. Nothing is loaded from the network, and
+   the list only ever builds the rows that are on screen, so fifty thousand
+   sounds scroll as easily as fifty. */
+:root {
+  --bg: #eceaf3;
+  --surface: #ffffff;
+  --ink: #1a1726;
+  --muted: #5d5870;
+  --line: #d6d2e2;
+  --accent: #5a3fb0;
+  --accent-ink: #ffffff;
+  --accent-soft: #e6dffa;
+  --star: #b67a00;
+  --warn: #b3261e;
+  --row: 36px;
+  --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12101a; --surface: #1b1827; --ink: #e9e6f3; --muted: #9a94ad; --line: #2e2a3f;
+    --accent: #b8a4ff; --accent-ink: #1a1040; --accent-soft: #2a2350; --star: #f0c04a; --warn: #ff8a80;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--font-body); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.app { height: 100%; display: grid; grid-template-columns: 270px minmax(0, 1fr);
+       grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top top" "rail work" "deck deck"; }
+
+/* header */
+.top { grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 14px 20px;
+       border-bottom: 1px solid var(--line); }
+.brand { flex: 1 1 320px; min-width: 0; }
+.brand h1 { margin: 0; font: 600 21px/1.2 var(--font-display); letter-spacing: -0.01em; }
+.brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.find { flex: 1 1 280px; max-width: 460px; }
+.find input { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+
+/* library rail */
+.rail { grid-area: rail; overflow-y: auto; padding: 12px 10px 20px; border-right: 1px solid var(--line); }
+.rail button { display: flex; width: 100%; align-items: baseline; gap: 8px; padding: 5px 8px; border: 0; border-radius: 6px;
+               background: none; text-align: left; }
+.rail button span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail button:hover { background: var(--accent-soft); }
+.rail button[aria-current="true"] { background: var(--accent); color: var(--accent-ink); }
+.rail .n { margin-left: auto; font: 12px var(--font-mono); font-variant-numeric: tabular-nums; opacity: 0.75; }
+.rail details { margin-top: 14px; }
+.rail summary { display: flex; align-items: baseline; gap: 8px; padding: 4px 8px; border-radius: 6px; cursor: pointer;
+                font: 600 11px/1.3 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.rail summary:hover { background: var(--accent-soft); }
+.rail details button { padding-left: 16px; font-size: 14px; }
+
+/* working area */
+.work { grid-area: work; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 20px;
+       border-bottom: 1px solid var(--line); }
+.bar h2 { margin: 0; font: 600 16px/1.3 var(--font-display); overflow-wrap: anywhere; }
+.bar .count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bar .gap { flex: 1 1 0; }
+.bar label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+.bar select { max-width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+              font-size: 13px; }
+#place { display: none; }
+#folder[hidden] { display: none; }
+.tools { position: relative; }
+.tools summary { list-style: none; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+                 font-size: 13px; cursor: pointer; }
+.tools summary::-webkit-details-marker { display: none; }
+.tools .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; display: grid; gap: 2px; width: 290px; padding: 6px;
+               border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
+.tools .menu button { padding: 7px 9px; border: 0; border-radius: 6px; background: none; text-align: left; }
+.tools .menu button:hover { background: var(--accent-soft); }
+.tools .menu small { display: block; color: var(--muted); font-size: 12px; }
+
+.notice { margin: 10px 20px 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--accent);
+          border-radius: 6px; background: var(--surface); font-size: 13.5px; }
+.notice.bad { border-left-color: var(--warn); }
+.notice ul { margin: 6px 0 0; padding-left: 18px; max-height: 160px; overflow-y: auto; font: 12px var(--font-mono); }
+.notice button { margin-left: 10px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 5px; background: none; font-size: 12px; }
+
+/* the list: every line is the same height, and only the visible ones exist */
+.list { flex: 1 1 0; min-height: 0; overflow-y: auto; position: relative; }
+.pad { position: relative; margin: 6px 12px 24px; }
+.grp, .row { position: absolute; left: 0; right: 0; height: var(--row); }
+.grp { display: flex; align-items: flex-end; gap: 10px; padding: 0 8px 5px; white-space: nowrap; overflow: hidden; }
+.grp b { font: 600 14px/1.3 var(--font-display); overflow: hidden; text-overflow: ellipsis; }
+.grp span { color: var(--muted); font: 12px var(--font-mono); }
+.row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto 30px; align-items: center; gap: 10px;
+       padding: 0 8px; border-radius: 7px; }
+.row:hover { background: var(--surface); }
+.row.cur { background: var(--accent-soft); }
+.row .go { width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface);
+           display: grid; place-items: center; padding: 0; }
+.row .go::before { content: ""; border-style: solid; border-width: 5px 0 5px 9px;
+                   border-color: transparent transparent transparent var(--ink); margin-left: 2px; }
+.row.playing .go { background: var(--accent); border-color: var(--accent); }
+.row.playing .go::before { width: 3px; height: 10px; margin: 0; border-width: 0 3px; border-style: solid;
+                           border-color: transparent var(--accent-ink); }
+.row .what { min-width: 0; height: 100%; border: 0; background: none; padding: 0; text-align: left; white-space: nowrap;
+             overflow: hidden; text-overflow: ellipsis; }
+.row .leaf { font-weight: 600; }
+.row .ctx { color: var(--muted); font-size: 13px; margin-left: 8px; }
+.row.heard .leaf { font-weight: 400; }
+.row.heard .leaf::after { content: " \2713"; color: var(--muted); font-size: 12px; }
+.row.broken .leaf { color: var(--warn); }
+.row .fmt { color: var(--muted); font: 11px var(--font-mono); text-transform: uppercase; }
+.row .dur { min-width: 52px; text-align: right; color: var(--muted); font: 12.5px var(--font-mono);
+            font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row .star { width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 17px;
+             line-height: 1; padding: 0; }
+.row .star[aria-pressed="true"] { color: var(--star); }
+.empty { margin: 40px 20px; color: var(--muted); }
+
+/* transport */
+.deck { grid-area: deck; display: grid; grid-template-columns: auto minmax(0, 1.1fr) minmax(0, 1.4fr) auto; align-items: center;
+        gap: 10px 18px; padding: 10px 20px; border-top: 1px solid var(--line); background: var(--surface); }
+.keys { display: flex; align-items: center; gap: 6px; }
+.keys button { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); padding: 0;
+               font: 14px var(--font-mono); }
+.keys #playBtn { width: 44px; height: 44px; background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+                 font-size: 16px; }
+.now { min-width: 0; }
+.now b { display: block; overflow-wrap: anywhere; }
+.now span { display: block; color: var(--muted); font: 12px var(--font-mono); overflow-wrap: anywhere; }
+.seek { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+        font: 12.5px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+.seek input, .opts input[type="range"] { width: 100%; accent-color: var(--accent); }
+.opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; }
+.opts label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.opts input[type="range"] { width: 90px; }
+.opts .tool { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-size: 12.5px; }
+
+@media (max-width: 860px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "work" "deck"; }
+  .rail { display: none; }
+  #place { display: block; }
+  .deck { grid-template-columns: auto minmax(0, 1fr); }
+  .seek, .opts { grid-column: 1 / -1; }
+  .row .ctx, .row .fmt { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .row, .rail button { transition: background-color 0.12s; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <h1>Wizard101 sound library</h1>
+      <p id="summary"></p>
+    </div>
+    <div class="find">
+      <label class="vh" for="q">Search the sounds</label>
+      <input id="q" type="search" placeholder="Search by name, folder or archive" autocomplete="off" spellcheck="false">
+    </div>
+  </header>
+
+  <nav class="rail" id="rail" aria-label="Library"></nav>
+
+  <main class="work">
+    <div class="bar">
+      <h2 id="where">Music and sound effects</h2>
+      <span class="count" id="count"></span>
+      <label class="vh" for="place">Part of the library</label>
+      <select id="place"></select>
+      <label class="vh" for="folder">Folder</label>
+      <select id="folder" hidden></select>
+      <span class="gap"></span>
+      <label for="onlyStar"><input type="checkbox" id="onlyStar"> Starred only</label>
+      <label for="onlyNew"><input type="checkbox" id="onlyNew"> Not played yet</label>
+      <label for="sort">Sort
+        <select id="sort">
+          <option value="folder">Folder order</option>
+          <option value="name">Name</option>
+          <option value="long">Longest first</option>
+          <option value="short">Shortest first</option>
+        </select>
+      </label>
+      <details class="tools" id="tools">
+        <summary>Tools</summary>
+        <div class="menu">
+          <button type="button" id="checkBtn">Check that these files are here<small>Checks the list shown now. Use after copying the folder to another computer</small></button>
+          <button type="button" id="saveMarks">Save my stars to a file<small>To carry them to another computer or browser</small></button>
+          <button type="button" id="loadMarks">Load stars from a file</button>
+          <button type="button" id="csvBtn">Export this list as a spreadsheet<small>The sounds shown now, as CSV</small></button>
+          <button type="button" id="clearHeard">Forget what I have played</button>
+        </div>
+      </details>
+    </div>
+    <div class="notice" id="notice" hidden></div>
+    <div class="list" id="list" tabindex="-1">
+      <div class="pad" id="pad" role="list"></div>
+    </div>
+  </main>
+
+  <footer class="deck">
+    <div class="keys">
+      <button type="button" id="prevBtn" aria-label="Previous sound" title="Previous (Up arrow)">&#9650;</button>
+      <button type="button" id="playBtn" aria-label="Play" title="Play or pause (Space)">&#9654;</button>
+      <button type="button" id="nextBtn" aria-label="Next sound" title="Next (Down arrow)">&#9660;</button>
+    </div>
+    <div class="now">
+      <b id="nowName">Nothing playing</b>
+      <span id="nowPath">Pick a sound, or press Space to start from the top of the list.</span>
+    </div>
+    <div class="seek">
+      <span id="tNow">0:00</span>
+      <label class="vh" for="seek">Position</label>
+      <input id="seek" type="range" min="0" max="1000" value="0" step="1">
+      <span id="tAll">0:00</span>
+    </div>
+    <div class="opts">
+      <label for="auto"><input type="checkbox" id="auto" checked> Play next automatically</label>
+      <label for="loop"><input type="checkbox" id="loop"> Repeat</label>
+      <label for="vol">Volume <input id="vol" type="range" min="0" max="100" value="100"></label>
+      <button type="button" class="tool" id="copyPath" title="Copy the file's path inside this folder">Copy path</button>
+    </div>
+  </footer>
+</div>
+
+<audio id="au" preload="auto"></audio>
+<input type="file" id="marksFile" accept=".json,application/json" hidden>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+(function () {
+  'use strict';
+  var DATA = JSON.parse(document.getElementById('data').textContent);
+  var KEY = 'wizaudio-sound-library.v1';
+  var ROW = 36;        // px; must match --row in the stylesheet
+  var EXTRA = 12;      // lines built above and below what is on screen
+  var PROBES = 4;      // files checked at the same time by the file check
+  function $(id) { return document.getElementById(id); }
+  var au = $('au'), listEl = $('list'), padEl = $('pad');
+
+  // ---- the library ---------------------------------------------------------
+  var CAT_NAME = { music: 'Music', sfx: 'Sound effects', dialogue: 'Voice-over' };
+  var CATS = DATA.categories.map(function (c) { return CAT_NAME[c] || c; });
+  var VOICE = DATA.categories.indexOf('dialogue');
+  var items = DATA.items.map(function (r, i) {
+    var dir = DATA.folders[r[0]], cut = dir.indexOf('/');
+    var file = r[1], dot = file.lastIndexOf('.');
+    return { i: i, f: dir + '/' + file, dir: dir, arc: cut === -1 ? dir : dir.slice(0, cut),
+             sub: cut === -1 ? '' : dir.slice(cut + 1), leaf: dot > 0 ? file.slice(0, dot) : file,
+             ext: dot > 0 ? file.slice(dot + 1).toLowerCase() : '', d: r[2], b: r[3], c: r[4],
+             hay: (dir + '/' + file).toLowerCase(), key: '' };
+  });
+
+  // ---- what the listener has marked ----------------------------------------
+  var marks = { stars: {}, heard: {} };
+  var prefs = { vol: 100, auto: true };
+  var canStore = true, saveTimer = 0;
+  (function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (!s) { return; }
+      (s.stars || []).forEach(function (f) { marks.stars[f] = 1; });
+      Object.keys(s.heard || {}).forEach(function (dir) {
+        s.heard[dir].forEach(function (name) { marks.heard[dir + '/' + name] = 1; });
+      });
+      if (typeof s.vol === 'number') { prefs.vol = s.vol; }
+      if (typeof s.auto === 'boolean') { prefs.auto = s.auto; }
+    } catch (e) { canStore = false; }
+  })();
+  function heardByFolder() {
+    // folder paths are long and shared by many files, so each is stored once
+    var out = {};
+    Object.keys(marks.heard).forEach(function (f) {
+      var cut = f.lastIndexOf('/');
+      (out[f.slice(0, cut)] = out[f.slice(0, cut)] || []).push(f.slice(cut + 1));
+    });
+    return out;
+  }
+  function persistNow() {
+    saveTimer = 0;
+    if (!canStore) { return; }
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ stars: Object.keys(marks.stars), heard: heardByFolder(),
+                                                 vol: prefs.vol, auto: prefs.auto }));
+    } catch (e) {
+      canStore = false;
+      note('This browser has stopped remembering stars and played marks for this page. Use Tools \u203a Save my stars to a file to keep them.', true);
+    }
+  }
+  function persist() { if (!saveTimer) { saveTimer = setTimeout(persistNow, 800); } }
+  window.addEventListener('pagehide', function () { if (saveTimer) { clearTimeout(saveTimer); persistNow(); } });
+
+  // ---- formatting ------------------------------------------------------------
+  function clock(sec) {
+    if (!isFinite(sec) || sec < 0) { sec = 0; }
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = Math.floor(sec % 60);
+    return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function length(ms) {
+    if (!ms) { return ''; }
+    if (ms < 10000) { return (ms / 1000).toFixed(2) + ' s'; }
+    if (ms < 60000) { return (ms / 1000).toFixed(1) + ' s'; }
+    return clock(ms / 1000);
+  }
+  function total(ms) {
+    var min = Math.round(ms / 60000);
+    return min >= 60 ? Math.floor(min / 60) + ' h ' + (min % 60) + ' min' : min + ' min';
+  }
+  function count(n) { return n.toLocaleString('en-US'); }
+  function plural(n, one, many) { return count(n) + ' ' + (n === 1 ? one : many); }
+  function url(it) { return it.f.split('/').map(encodeURIComponent).join('/'); }
+
+  // ---- library rail ----------------------------------------------------------
+  // kind: main (music and sound effects), all, star, cat (one category), arc (one archive of a category)
+  var sel = { kind: 'main', cat: -1, arc: '', folder: null };
+  var subsOf = {};   // "cat|archive" -> its folders, in order
+  function selLabel() {
+    if (sel.kind === 'star') { return 'Starred'; }
+    if (sel.kind === 'all') { return 'Everything'; }
+    if (sel.kind === 'cat') { return CATS[sel.cat]; }
+    if (sel.kind === 'arc') { return sel.arc + ' \u00b7 ' + CATS[sel.cat].toLowerCase(); }
+    return 'Music and sound effects';
+  }
+  function buildRail() {
+    var nCat = CATS.map(function () { return 0; }), byCat = CATS.map(function () { return {}; });
+    items.forEach(function (it) {
+      nCat[it.c]++;
+      byCat[it.c][it.arc] = (byCat[it.c][it.arc] || 0) + 1;
+      var k = it.c + '|' + it.arc, subs = subsOf[k] || (subsOf[k] = []);
+      if (subs[subs.length - 1] !== it.sub && subs.indexOf(it.sub) === -1) { subs.push(it.sub); }
+    });
+    var rail = $('rail'), pick = $('place');
+    rail.textContent = '';
+    pick.textContent = '';
+    function entry(parent, label, n, kind, cat, arc, indent) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.kind = kind; b.dataset.cat = cat; b.dataset.arc = arc;
+      var s = document.createElement('span'); s.textContent = label; s.title = label;
+      var c = document.createElement('span'); c.className = 'n'; c.textContent = count(n);
+      if (kind === 'star') { c.id = 'starCount'; }
+      b.appendChild(s); b.appendChild(c);
+      parent.appendChild(b);
+      var o = document.createElement('option');
+      o.value = kind + '|' + cat + '|' + arc;
+      o.textContent = (indent ? '\u00a0\u00a0\u00a0' : '') + label + (kind === 'star' ? '' : ' (' + count(n) + ')');
+      pick.appendChild(o);
+    }
+    var voice = VOICE === -1 ? 0 : nCat[VOICE];
+    entry(rail, 'Music and sound effects', items.length - voice, 'main', -1, '', false);
+    entry(rail, 'Everything', items.length, 'all', -1, '', false);
+    entry(rail, 'Starred', Object.keys(marks.stars).length, 'star', -1, '', false);
+    CATS.forEach(function (label, c) {
+      if (!nCat[c]) { return; }
+      var box = document.createElement('details');
+      box.open = c !== VOICE;
+      var sum = document.createElement('summary');
+      var s = document.createElement('span'); s.textContent = label;
+      var n = document.createElement('span'); n.className = 'n'; n.textContent = count(nCat[c]);
+      sum.appendChild(s); sum.appendChild(n);
+      box.appendChild(sum);
+      entry(box, 'All ' + label.toLowerCase(), nCat[c], 'cat', c, '', false);
+      Object.keys(byCat[c]).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; })
+        .forEach(function (arc) { entry(box, arc, byCat[c][arc], 'arc', c, arc, true); });
+      rail.appendChild(box);
+    });
+    rail.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (b) { choose(b.dataset.kind, +b.dataset.cat, b.dataset.arc); }
+    });
+    pick.addEventListener('change', function () {
+      var v = pick.value.split('|');
+      choose(v[0], +v[1], v.slice(2).join('|'));
+    });
+    $('folder').addEventListener('change', function () {
+      sel.folder = this.value === '*' ? null : this.value.slice(1);
+      refresh();
+    });
+  }
+  function choose(kind, cat, arc) {
+    sel = { kind: kind, cat: cat, arc: arc, folder: null };
+    var want = kind + '|' + cat + '|' + arc;
+    Array.prototype.forEach.call($('rail').querySelectorAll('button'), function (b) {
+      var on = (b.dataset.kind + '|' + b.dataset.cat + '|' + b.dataset.arc) === want;
+      b.setAttribute('aria-current', on ? 'true' : 'false');
+      if (on && b.parentNode.tagName === 'DETAILS') { b.parentNode.open = true; }
+    });
+    $('place').value = want;
+    var pick = $('folder'), subs = kind === 'arc' ? (subsOf[cat + '|' + arc] || []) : [];
+    pick.textContent = '';
+    pick.hidden = subs.length < 2;
+    if (!pick.hidden) {
+      var all = document.createElement('option'); all.value = '*'; all.textContent = 'All ' + subs.length + ' folders';
+      pick.appendChild(all);
+      subs.forEach(function (sub) {
+        var o = document.createElement('option'); o.value = '=' + sub; o.textContent = sub || '(top of the archive)';
+        pick.appendChild(o);
+      });
+    }
+    refresh();
+  }
+
+  // ---- the working list --------------------------------------------------------
+  // view: the sounds that match, in order. lines: what the list shows, which is
+  // the view plus a heading line wherever the folder changes (folder order only).
+  var view = [], lines = [];
+  var lineOf = new Int32Array(items.length), viewPos = new Int32Array(items.length);
+  var drawn = { from: -1, to: -1 };
+  function inSelection(it) {
+    if (sel.kind === 'main') { return it.c !== VOICE; }
+    if (sel.kind === 'cat') { return it.c === sel.cat; }
+    if (sel.kind === 'arc') {
+      return it.c === sel.cat && it.arc === sel.arc && (sel.folder === null || it.sub === sel.folder);
+    }
+    return true;
+  }
+  function refresh() {
+    var words = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    var onlyStar = $('onlyStar').checked || sel.kind === 'star', onlyNew = $('onlyNew').checked;
+    view = items.filter(function (it) {
+      if (!inSelection(it)) { return false; }
+      if (onlyStar && !marks.stars[it.f]) { return false; }
+      if (onlyNew && marks.heard[it.f]) { return false; }
+      for (var k = 0; k < words.length; k++) { if (it.hay.indexOf(words[k]) === -1) { return false; } }
+      return true;
+    });
+    var how = $('sort').value;
+    if (how === 'name') {
+      view.forEach(function (it) { if (!it.key) { it.key = it.leaf.toLowerCase(); } });
+      view.sort(function (a, b) { return a.key < b.key ? -1 : a.key > b.key ? 1 : a.i - b.i; });
+    } else if (how === 'long') {
+      view.sort(function (a, b) { return b.d - a.d || a.i - b.i; });
+    } else if (how === 'short') {
+      // sounds whose length is not known go last either way
+      view.sort(function (a, b) { return (a.d || Infinity) - (b.d || Infinity) || a.i - b.i; });
+    }
+    lineOf.fill(-1);
+    viewPos.fill(-1);
+    lines = [];
+    var ms = 0, head = null, lastDir = null, grouped = how === 'folder';
+    for (var v = 0; v < view.length; v++) {
+      var it = view[v];
+      ms += it.d;
+      if (grouped && it.dir !== lastDir) {
+        lastDir = it.dir;
+        head = { head: sel.kind === 'arc' ? (it.sub || '(top of the archive)') : it.dir.replace(/\//g, ' \u203a '), n: 0 };
+        lines.push(head);
+      }
+      if (head) { head.n++; }
+      viewPos[it.i] = v;
+      lineOf[it.i] = lines.length;
+      lines.push(it);
+    }
+    $('where').textContent = selLabel();
+    $('count').textContent = plural(view.length, 'sound', 'sounds') + ', ' + total(ms)
+      + (sel.kind === 'main' && words.length ? ' \u00b7 without voice-over' : '');
+    padEl.style.height = (lines.length * ROW) + 'px';
+    var old = listEl.querySelector('.empty');
+    if (old) { listEl.removeChild(old); }
+    if (!view.length) {
+      var p = document.createElement('p');
+      p.className = 'empty';
+      p.textContent = sel.kind === 'star' && !words.length ? 'No starred sounds yet. Press the star on a row, or S while it plays.'
+                                                            : 'Nothing matches. Clear the search or the filters to see more.';
+      listEl.appendChild(p);
+    }
+    listEl.scrollTop = 0;
+    draw(true);
+  }
+  function draw(force) {
+    var from = Math.max(0, Math.floor(listEl.scrollTop / ROW) - EXTRA);
+    var to = Math.min(lines.length, Math.ceil((listEl.scrollTop + listEl.clientHeight) / ROW) + EXTRA);
+    if (!force && from === drawn.from && to === drawn.to) { return; }
+    drawn = { from: from, to: to };
+    var grouped = $('sort').value === 'folder';
+    var frag = document.createDocumentFragment();
+    for (var k = from; k < to; k++) {
+      var el = lines[k].head === undefined ? row(lines[k], grouped) : heading(lines[k]);
+      el.style.top = (k * ROW) + 'px';
+      frag.appendChild(el);
+    }
+    padEl.textContent = '';
+    padEl.appendChild(frag);
+  }
+  function heading(h) {
+    var g = document.createElement('div');
+    g.className = 'grp';
+    var b = document.createElement('b'); b.textContent = h.head; b.title = h.head; g.appendChild(b);
+    var s = document.createElement('span'); s.textContent = count(h.n); g.appendChild(s);
+    return g;
+  }
+  function row(it, grouped) {
+    var li = document.createElement('div');
+    li.className = 'row';
+    li.setAttribute('role', 'listitem');
+    li.dataset.i = it.i;
+    var go = document.createElement('button');
+    go.type = 'button'; go.className = 'go'; go.setAttribute('aria-label', 'Play ' + it.leaf);
+    var what = document.createElement('button');
+    what.type = 'button'; what.className = 'what'; what.title = it.f;
+    var leaf = document.createElement('span'); leaf.className = 'leaf'; leaf.textContent = it.leaf;
+    what.appendChild(leaf);
+    if (!grouped) {
+      var c = document.createElement('span'); c.className = 'ctx'; c.textContent = it.dir.replace(/\//g, ' \u203a ');
+      what.appendChild(c);
+    }
+    li.appendChild(go); li.appendChild(what);
+    var fmt = document.createElement('span'); fmt.className = 'fmt'; fmt.textContent = it.ext; li.appendChild(fmt);
+    var d = document.createElement('span'); d.className = 'dur'; d.textContent = length(it.d); li.appendChild(d);
+    var st = document.createElement('button');
+    st.type = 'button'; st.className = 'star'; st.textContent = '\u2605';
+    st.setAttribute('aria-label', 'Star ' + it.leaf);
+    li.appendChild(st);
+    paint(it, li);
+    return li;
+  }
+  function paint(it, li) {
+    li = li || padEl.querySelector('.row[data-i="' + it.i + '"]');
+    if (!li) { return; }
+    li.classList.toggle('cur', cur === it.i);
+    li.classList.toggle('playing', cur === it.i && !au.paused);
+    li.classList.toggle('heard', !!marks.heard[it.f]);
+    li.classList.toggle('broken', !!broken[it.f]);
+    li.querySelector('.star').setAttribute('aria-pressed', marks.stars[it.f] ? 'true' : 'false');
+  }
+  var drawQueued = false;
+  listEl.addEventListener('scroll', function () {
+    if (drawQueued) { return; }
+    drawQueued = true;
+    requestAnimationFrame(function () { drawQueued = false; draw(false); });
+  });
+  window.addEventListener('resize', function () { draw(true); });
+  padEl.addEventListener('click', function (e) {
+    var li = e.target.closest('.row');
+    if (!li) { return; }
+    var it = items[+li.dataset.i];
+    if (e.target.closest('.star')) { star(it); } else { play(it); }
+  });
+
+  // ---- playing -------------------------------------------------------------------
+  var cur = -1, broken = {}, failsInARow = 0;
+  function play(it) {
+    if (!it) { return; }
+    if (cur === it.i && au.src) {
+      if (au.paused) { start(); } else { au.pause(); }
+      return;
+    }
+    var before = items[cur];
+    cur = it.i;
+    if (before) { paint(before); }
+    au.src = url(it);
+    $('nowName').textContent = it.leaf;
+    $('nowPath').textContent = it.f;
+    $('tAll').textContent = clock(it.d / 1000);
+    $('seek').value = 0;
+    start();
+    reveal(it);
+    paint(it);
+  }
+  function start() {
+    var p = au.play();
+    if (p && p.catch) { p.catch(function () { /* the error event reports real failures */ }); }
+  }
+  function reveal(it) {
+    var k = lineOf[it.i];
+    if (k < 0) { return; }
+    var y = k * ROW, top = listEl.scrollTop, h = listEl.clientHeight;
+    if (y < top + ROW) { listEl.scrollTop = Math.max(0, y - 2 * ROW); }
+    else if (y + 2 * ROW > top + h) { listEl.scrollTop = y + 3 * ROW - h; }
+    draw(false);
+  }
+  function step(by) {
+    if (!view.length) { return; }
+    var at = cur === -1 ? -1 : viewPos[cur];
+    var to = at === -1 ? (by > 0 ? 0 : view.length - 1) : at + by;
+    if (to < 0 || to >= view.length) { return; }
+    var it = view[to];
+    if (cur === it.i) { au.currentTime = 0; start(); } else { play(it); }
+  }
+  function star(it) {
+    if (!it) { return; }
+    if (marks.stars[it.f]) { delete marks.stars[it.f]; } else { marks.stars[it.f] = 1; }
+    persist();
+    paint(it);
+    var sc = $('starCount');
+    if (sc) { sc.textContent = count(Object.keys(marks.stars).length); }
+    if (sel.kind === 'star' || $('onlyStar').checked) { refresh(); }
+  }
+  au.addEventListener('play', function () { $('playBtn').innerHTML = '&#10073;&#10073;'; $('playBtn').setAttribute('aria-label', 'Pause'); if (items[cur]) { paint(items[cur]); } });
+  au.addEventListener('pause', function () { $('playBtn').innerHTML = '&#9654;'; $('playBtn').setAttribute('aria-label', 'Play'); if (items[cur]) { paint(items[cur]); } });
+  au.addEventListener('playing', function () {
+    var it = items[cur];
+    failsInARow = 0;
+    if (it && !marks.heard[it.f]) { marks.heard[it.f] = 1; persist(); paint(it); }
+    document.title = (it ? it.leaf + ' \u2013 ' : '') + 'Wizard101 sound library';
+  });
+  au.addEventListener('loadedmetadata', function () { if (isFinite(au.duration)) { $('tAll').textContent = clock(au.duration); } });
+  au.addEventListener('timeupdate', function () {
+    $('tNow').textContent = clock(au.currentTime);
+    if (!seeking && isFinite(au.duration) && au.duration > 0) { $('seek').value = Math.round(1000 * au.currentTime / au.duration); }
+  });
+  au.addEventListener('ended', function () {
+    if ($('loop').checked) { au.currentTime = 0; start(); return; }
+    if ($('auto').checked) { step(1); }
+  });
+  au.addEventListener('error', function () {
+    var it = items[cur];
+    if (!it) { return; }
+    broken[it.f] = 1;
+    paint(it);
+    failsInARow++;
+    if (failsInARow >= 5) {
+      note('Several sounds in a row could not be opened. If the folder was copied without some archives, their sounds are '
+           + 'not available here. If nothing plays at all, this page is not inside the audio folder: keep Listen.html beside '
+           + 'the archive folders such as Music-WorldData. On Windows, a folder that sits very deep on the disk also stops '
+           + 'files from opening: move the whole folder somewhere with a short path, such as the top of a drive.', true);
+      return;
+    }
+    note('Could not play ' + it.f + '. It may not have been copied, this browser may not play .' + it.ext
+         + ' files, or the folder may sit too deep on the disk for Windows to open the file.', true);
+    // keep walking, so one missing file does not stop a long listen
+    if ($('auto').checked) { setTimeout(function () { if (items[cur] === it) { step(1); } }, 300); }
+  });
+  var seeking = false;
+  $('seek').addEventListener('input', function () { seeking = true; if (isFinite(au.duration)) { $('tNow').textContent = clock(au.duration * this.value / 1000); } });
+  $('seek').addEventListener('change', function () { if (isFinite(au.duration)) { au.currentTime = au.duration * this.value / 1000; } seeking = false; });
+  $('playBtn').addEventListener('click', function () { if (cur === -1) { step(1); } else { play(items[cur]); } });
+  $('prevBtn').addEventListener('click', function () { step(-1); });
+  $('nextBtn').addEventListener('click', function () { step(1); });
+  $('vol').addEventListener('input', function () { au.volume = this.value / 100; prefs.vol = +this.value; persist(); });
+  $('auto').addEventListener('change', function () { prefs.auto = this.checked; persist(); });
+  $('copyPath').addEventListener('click', function () {
+    var it = items[cur];
+    if (!it) { return; }
+    var done = function () { $('copyPath').textContent = 'Copied'; setTimeout(function () { $('copyPath').textContent = 'Copy path'; }, 1200); };
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(it.f).then(done, fallback); } else { fallback(); }
+    function fallback() {
+      var t = document.createElement('textarea'); t.value = it.f; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); done(); } catch (e) { /* nothing more to try */ }
+      document.body.removeChild(t);
+    }
+  });
+
+  // ---- keyboard ----------------------------------------------------------------------
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target.tagName || '').toLowerCase();
+    if (e.key === 'Escape' && e.target === $('q')) { $('q').value = ''; refresh(); return; }
+    // typing in a field, or adjusting a slider or a menu, keeps its own keys
+    if (tag === 'select' || tag === 'textarea' || (tag === 'input' && e.target.type !== 'checkbox')) { return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) { return; }
+    if (e.key === ' ') {
+      // Space presses whatever has the focus, except inside the list: there it always plays or
+      // pauses the current sound, so it keeps working after a row was clicked (Enter plays a focused row)
+      if (tag === 'summary' || tag === 'input' || (tag === 'button' && !e.target.closest('#pad'))) { return; }
+      e.preventDefault();
+      if (cur === -1) { step(1); } else { play(items[cur]); }
+    }
+    else if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); step(1); }
+    else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); step(-1); }
+    else if (e.key === 'ArrowRight') { if (isFinite(au.duration)) { au.currentTime = Math.min(au.duration, au.currentTime + 5); } }
+    else if (e.key === 'ArrowLeft') { au.currentTime = Math.max(0, au.currentTime - 5); }
+    else if (e.key === 's') { star(items[cur]); }
+    else if (e.key === '/') { e.preventDefault(); $('q').focus(); }
+  });
+
+  // ---- notices and tools -----------------------------------------------------------
+  function note(text, bad, lines, action) {
+    var n = $('notice');
+    n.hidden = false;
+    n.className = 'notice' + (bad ? ' bad' : '');
+    n.textContent = text;
+    if (lines && lines.length) {
+      var ul = document.createElement('ul');
+      lines.forEach(function (l) { var li = document.createElement('li'); li.textContent = l; ul.appendChild(li); });
+      n.appendChild(ul);
+    }
+    var x = document.createElement('button');
+    x.type = 'button'; x.textContent = action ? action.label : 'Dismiss';
+    x.addEventListener('click', action ? action.run : function () { n.hidden = true; });
+    n.appendChild(x);
+    draw(true);   // the notice changes how tall the list is
+  }
+  function download(name, text, type) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: type }));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+  function closeTools() { $('tools').removeAttribute('open'); }
+
+  // Opening every file one after another would take a long time on a set this
+  // size, so the check covers the list on screen, runs a few at once, and can
+  // be stopped.
+  var checking = false;
+  $('checkBtn').addEventListener('click', function () { closeTools(); checkFiles(view); });
+  function checkFiles(list) {
+    if (checking || !list.length) { return; }
+    checking = true;
+    list = list.slice();
+    document.documentElement.setAttribute('data-check', 'running');
+    var at = 0, done = 0, live = 0, bad = [], stopped = false, began = Date.now(), lastNote = 0;
+    var stop = { label: 'Stop', run: function () { stopped = true; } };
+    function progress() {
+      if (Date.now() - lastNote < 400) { return; }
+      lastNote = Date.now();
+      note('Checking the files: ' + count(done) + ' of ' + count(list.length) + ' \u2026', false, null, stop);
+    }
+    function pump(probe) {
+      if (stopped || at >= list.length) {
+        probe.removeAttribute('src');
+        if (--live === 0) { finish(); }
+        return;
+      }
+      var it = list[at++], settled = false;
+      var timer = setTimeout(function () { settle('no answer'); }, 15000);
+      function settle(why) {
+        if (settled) { return; }
+        settled = true;
+        clearTimeout(timer);
+        probe.onloadedmetadata = probe.onerror = null;
+        done++;
+        if (why) { bad.push(it.f + '  (' + why + ')'); broken[it.f] = 1; paint(it); }
+        progress();
+        pump(probe);
+      }
+      probe.onloadedmetadata = function () { settle(''); };
+      probe.onerror = function () { settle('missing or unreadable'); };
+      probe.src = url(it);
+    }
+    function finish() {
+      checking = false;
+      var secs = Math.round((Date.now() - began) / 1000);
+      document.documentElement.setAttribute('data-check',
+        (stopped ? 'stopped ' : bad.length ? 'failed ' : 'ok ') + (done - bad.length) + ' of ' + list.length);
+      var shown = bad.slice(0, 200);
+      if (bad.length > shown.length) { shown.push('\u2026 and ' + count(bad.length - shown.length) + ' more'); }
+      if (stopped) {
+        note('Check stopped after ' + count(done) + ' of ' + count(list.length) + ' files; '
+             + (bad.length ? count(bad.length) + ' could not be opened.' : 'all of those opened.'), !!bad.length, shown);
+      } else if (bad.length) {
+        note(count(bad.length) + ' of ' + count(list.length) + ' files could not be opened. '
+             + (tooDeep ? 'This folder sits too deep on the disk for Windows to open them: move the whole folder somewhere '
+                          + 'with a shorter path, such as the top of a drive.'
+                        : 'If they were not copied, copy them again from the original folder.'), true, shown);
+      } else {
+        note('All ' + count(list.length) + ' files in this list are here and open correctly (checked in ' + secs + ' s).', false);
+      }
+    }
+    for (var p = 0; p < Math.min(PROBES, list.length); p++) {
+      var probe = new Audio();
+      probe.preload = 'metadata';
+      live++;
+      pump(probe);
+    }
+  }
+  $('saveMarks').addEventListener('click', function () {
+    closeTools();
+    download('wizard101-stars.json', JSON.stringify({ app: 'wizaudio-sound-library', version: 1,
+      saved: new Date().toISOString(), stars: Object.keys(marks.stars), heard: heardByFolder() }, null, 1), 'application/json');
+  });
+  $('loadMarks').addEventListener('click', function () { closeTools(); $('marksFile').click(); });
+  $('marksFile').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    if (!file) { return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var s = JSON.parse(reader.result);
+        if (!s || typeof s !== 'object' || (!s.stars && !s.heard)) { throw new Error('not a stars file'); }
+        var known = {};
+        items.forEach(function (it) { known[it.f] = 1; });
+        var added = 0;
+        (s.stars || []).forEach(function (f) { if (known[f] && !marks.stars[f]) { marks.stars[f] = 1; added++; } });
+        Object.keys(s.heard || {}).forEach(function (dir) {
+          (s.heard[dir] || []).forEach(function (name) { if (known[dir + '/' + name]) { marks.heard[dir + '/' + name] = 1; } });
+        });
+        persist();
+        $('starCount').textContent = count(Object.keys(marks.stars).length);
+        refresh();
+        note('Loaded ' + plural(added, 'new star', 'new stars') + ' from ' + file.name + '.', false);
+      } catch (e) {
+        note(file.name + ' is not a stars file saved by this page.', true);
+      }
+    };
+    reader.readAsText(file);
+    this.value = '';
+  });
+  $('csvBtn').addEventListener('click', function () {
+    closeTools();
+    function cell(v) { v = String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    var out = ['file,sound,category,archive,folder,seconds,bytes,starred,played'];
+    view.forEach(function (it) {
+      out.push([it.f, it.leaf, DATA.categories[it.c], it.arc, it.sub, it.d ? (it.d / 1000).toFixed(3) : '', it.b,
+                marks.stars[it.f] ? 'yes' : '', marks.heard[it.f] ? 'yes' : ''].map(cell).join(','));
+    });
+    download('wizard101-sounds.csv', '\ufeff' + out.join('\r\n') + '\r\n', 'text/csv');
+  });
+  $('clearHeard').addEventListener('click', function () {
+    closeTools();
+    marks.heard = {};
+    persist();
+    refresh();
+  });
+  document.addEventListener('click', function (e) { if (!e.target.closest('#tools')) { closeTools(); } });
+
+  // ---- start -----------------------------------------------------------------------------
+  var perCat = CATS.map(function () { return 0; }), ms = 0;
+  items.forEach(function (it) { perCat[it.c]++; ms += it.d; });
+  $('summary').textContent = count(items.length) + ' sounds from Wizard101' + (DATA.build ? ' (build ' + DATA.build + ')' : '') + ': '
+    + CATS.map(function (label, c) { return count(perCat[c]) + ' ' + label.toLowerCase(); }).join(', ') + '; ' + total(ms)
+    + ' in all. Works offline; keep this page inside the audio folder.';
+  $('vol').value = prefs.vol; au.volume = prefs.vol / 100;
+  $('auto').checked = prefs.auto;
+  var typing = 0;
+  $('q').addEventListener('input', function () { clearTimeout(typing); typing = setTimeout(refresh, 120); });
+  ['onlyStar', 'onlyNew', 'sort'].forEach(function (id) { $(id).addEventListener('change', refresh); });
+  buildRail();
+  choose('main', -1, '');
+  if (!canStore) { note('This browser will not remember stars between visits for a page opened from a folder. Use Tools \u203a Save my stars to a file.', false); }
+  window.soundLibrary = { items: items, view: function () { return view; }, lines: function () { return lines; }, choose: choose,
+                          play: play, step: step, audio: au, check: checkFiles, marks: marks };
+  // On Windows a browser cannot open a file whose full path is longer than 259 characters. When this
+  // page was opened from a folder, it knows its own path and can say how many sounds that affects.
+  var tooDeep = (function () {
+    if (location.protocol !== 'file:') { return 0; }
+    var here;
+    try { here = decodeURIComponent(location.pathname); } catch (e) { return 0; }
+    if (!/^\/[A-Za-z]:\//.test(here)) { return 0; }
+    var base = here.lastIndexOf('/'), over = 0;   // "/C:/a/b/Listen.html": the folder with its last slash is this long
+    items.forEach(function (it) { if (base + it.f.length > 259) { over++; } });
+    return over;
+  })();
+  if (tooDeep) {
+    note('This folder sits too deep on the disk for Windows: ' + count(tooDeep) + ' of the ' + count(items.length)
+         + ' sounds have a full path longer than 259 characters, and the browser cannot open those here. Move the whole '
+         + 'folder somewhere with a shorter path, such as the top of a drive, and open Listen.html there.', true);
+  }
+  if (/[?&]check\b/.test(location.search)) {
+    // Listen.html?check checks every file straight away (handy right after copying the folder)
+    choose('all', -1, '');
+    checkFiles(view);
+  } else if (view.length && !tooDeep) {
+    // one quick look for the first file, so a page that was moved out of its folder says so straight away
+    var first = new Audio();
+    first.preload = 'metadata';
+    first.onerror = function () {
+      note('The first sound was not found next to this page. Keep Listen.html inside the audio folder, beside the archive '
+           + 'folders such as Music-WorldData. If only part of the set was copied, the rest will show as unavailable. '
+           + 'On Windows, a folder that sits very deep on the disk can also stop files from opening.', true);
+    };
+    first.src = url(view[0]);
+  }
+})();
+</script>
+</body>
+</html>
