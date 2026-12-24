@@ -276,22 +276,27 @@ is there to make that easier. Open it with a web browser:
 
 - **Browse.** The library is down the side: *Music and sound effects* (the
   starting view), *Everything*, *Starred*, and then Music, Sound effects and
-  Voice-over, each listing the archives that hold such sounds. Choose an
-  archive and a second menu narrows it to one folder. Voice-over is half of
-  a full set, so it stays out of the way until you choose it.
+  Voice-over, each listing the archives that hold such sounds, without the
+  `-WorldData` that most archive names end in. Choose an archive and a
+  second menu narrows it to one folder. Voice-over is half of a full set,
+  so it stays out of the way until you choose it.
+- **Read a line.** Each line gives the sound's place in the list as shown,
+  its name, its file type and its length. Lengths are written as minutes,
+  seconds and hundredths: `0:02.37` is a little over two seconds, `2:04.40`
+  a little over two minutes.
 - **Search.** The box matches file, folder and archive names. Several words
   must all match.
-- **Listen quickly.** Click a row to play. With **Play next automatically**
+- **Listen quickly.** Click a line to play. With **Play next automatically**
   on, it walks down the list by itself. Space plays or pauses, the up and
   down arrows move through the list, the left and right arrows skip five
   seconds, `S` stars the current sound and `/` jumps to the search box.
-- **Sort.** Folder order, name, longest first or shortest first. Longest
+- **Sort.** By folder, by name, longest first or shortest first. Longest
   first is a quick way to find music that the game keeps among its effects.
 - **Keep track.** Star the sounds you want to come back to. Sounds you have
   played get a tick, and **Not played yet** hides them.
 - **Tools.** Check that the files in the list shown are present and open,
   save your stars to a file or load them back, and export the list shown as
-  a spreadsheet.
+  CSV for a spreadsheet.
 
 The page needs no internet connection and no server. It is a single file
 that finds each sound by its place next to it, so **you can copy the whole
@@ -301,8 +306,8 @@ also copy only some of the archive folders: sounds from the others then show
 as unavailable, and one missing file does not stop the list from playing on.
 
 After copying, open `Listen.html?check` to check every file, or use
-**Tools > Check that these files are here** for the list on screen. The
-check opens several files at once and can be stopped. On the full set of
+**Tools > Check these files** for the list on screen. The check opens
+several files at once and can be stopped. On the full set of
 51,836 files it finished in about a minute.
 
 Things to know:
@@ -316,8 +321,10 @@ Things to know:
   notices this when it is opened and says how many sounds are affected. The
   extractor itself is not affected by the limit.
 - Stars and "played" ticks are remembered by the browser on that computer.
-  To carry them somewhere else, use **Save my stars to a file** and load
-  that file on the other side.
+  To carry them somewhere else, use **Save stars to a file** and load that
+  file on the other side.
+- The page follows the light or dark setting of the system it is opened
+  on.
 - Every file is MP3, Ogg Vorbis or plain WAV. Chrome, Edge and Firefox play
   all three. Safari only gained Ogg support recently, so an older Safari
   will not play the `.ogg` files, which include most of the newer music.

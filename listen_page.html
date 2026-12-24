@@ -5,250 +5,418 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wizard101 sound library</title>
 <style>
-/* A fixed desk: library rail on the left, the working list in the middle, the
-   transport docked along the bottom. Nothing is loaded from the network, and
-   the list only ever builds the rows that are on screen, so fifty thousand
-   sounds scroll as easily as fifty. */
+/* A register for sounds: the library down the side, one numbered line per
+   sound in the middle, the transport docked along the bottom. Each line ends
+   with the register's two marks, a tick once the sound has been played and a
+   gold star when it is one to keep. That star is the only colour on the page;
+   everything else is graphite.
+
+   Sizes sit on a 4px grid. Text is 12, 13, 14, 16, 18 or 20px, and lengths,
+   counts and paths are set in the monospace face. Nothing is loaded from the
+   network, and the list only ever builds the lines that are on screen, so
+   fifty thousand sounds scroll as easily as fifty. */
 :root {
-  --bg: #eceaf3;
-  --surface: #ffffff;
-  --ink: #1a1726;
-  --muted: #5d5870;
-  --line: #d6d2e2;
-  --accent: #5a3fb0;
-  --accent-ink: #ffffff;
-  --accent-soft: #e6dffa;
-  --star: #b67a00;
-  --warn: #b3261e;
+  --frame: #fafafa;    /* library rail and transport */
+  --page: #ffffff;     /* the working area */
+  --card: #ffffff;     /* notices */
+  --raise: #f4f4f5;    /* fields, buttons, key caps */
+  --pop: #ffffff;      /* the menu */
+  --ink: #171717;
+  --ink-2: #525252;
+  --ink-3: #737373;
+  --tint: 23, 23, 23;  /* the ink again, for hairlines and for the hover and current steps */
+  --line: rgba(var(--tint), 0.08);
+  --line-2: rgba(var(--tint), 0.16);
+  --hover: rgba(var(--tint), 0.04);
+  --current: rgba(var(--tint), 0.07);
+  --star: #b47800;
+  --bad: #dc2626;
+  --ok: #16a34a;
+  --float: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.06);
   --row: 36px;
-  --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #12101a; --surface: #1b1827; --ink: #e9e6f3; --muted: #9a94ad; --line: #2e2a3f;
-    --accent: #b8a4ff; --accent-ink: #1a1040; --accent-soft: #2a2350; --star: #f0c04a; --warn: #ff8a80;
+    --frame: #0f0f10; --page: #141415; --card: #19191b; --raise: #232325; --pop: #232325;
+    --ink: #ededed; --ink-2: #a1a1a6; --ink-3: #85858b;
+    --tint: 237, 237, 237;
+    --hover: rgba(var(--tint), 0.05); --current: rgba(var(--tint), 0.09);
+    --star: #e9b84a; --bad: #e5484d; --ok: #4cc38a;
+    --float: none;
     color-scheme: dark;
   }
 }
+@media (pointer: coarse) {
+  :root { --row: 44px; }
+}
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
-body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--font-body); }
+body { background: var(--page); color: var(--ink); font: 14px/20px var(--sans); }
 button, input, select { font: inherit; color: inherit; }
-button { cursor: pointer; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button, select, summary, label { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sprite { display: none; }
+.ic { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5;
+      stroke-linecap: round; stroke-linejoin: round; }
+kbd { display: inline-block; min-width: 20px; height: 20px; padding: 0 4px; border: 1px solid var(--line-2); border-radius: 4px;
+      background: var(--raise); color: var(--ink-2); font: 12px/18px var(--mono); text-align: center; }
 
-.app { height: 100%; display: grid; grid-template-columns: 270px minmax(0, 1fr);
-       grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top top" "rail work" "deck deck"; }
+.app { height: 100%; display: grid; grid-template-columns: 280px minmax(0, 1fr);
+       grid-template-rows: 64px minmax(0, 1fr) auto; grid-template-areas: "brand top" "rail work" "deck deck"; }
 
-/* header */
-.top { grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 14px 20px;
+/* name and search */
+.brand { grid-area: brand; display: flex; align-items: center; min-width: 0; padding: 0 24px; background: var(--frame);
+         border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.brand h1 { margin: 0; overflow: hidden; font: 600 18px/24px var(--sans); white-space: nowrap; text-overflow: ellipsis; }
+.top { grid-area: top; display: flex; align-items: center; gap: 24px; min-width: 0; padding: 0 24px;
        border-bottom: 1px solid var(--line); }
-.brand { flex: 1 1 320px; min-width: 0; }
-.brand h1 { margin: 0; font: 600 21px/1.2 var(--font-display); letter-spacing: -0.01em; }
-.brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
-.find { flex: 1 1 280px; max-width: 460px; }
-.find input { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.find { position: relative; flex: 1 1 320px; max-width: 480px; }
+.find .ic { position: absolute; left: 12px; top: 10px; color: var(--ink-3); pointer-events: none; }
+.find input { width: 100%; height: 36px; padding: 0 40px 0 36px; border: 1px solid var(--line-2); border-radius: 8px;
+              background: var(--raise); -webkit-appearance: none; appearance: none; }
+.find input::placeholder { color: var(--ink-3); opacity: 1; }
+.find kbd { position: absolute; right: 8px; top: 8px; pointer-events: none; }
+.find input:focus ~ kbd, .find input:not(:placeholder-shown) ~ kbd { display: none; }
+.meta { min-width: 0; margin: 0 0 0 auto; overflow: hidden; color: var(--ink-3); font-size: 12px; line-height: 16px;
+        font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; }
+
+/* scrollbars: a slim handle and nothing else (a touch screen keeps its own) */
+@media (hover: hover) {
+  .rail::-webkit-scrollbar, .list::-webkit-scrollbar, .notice ul::-webkit-scrollbar { width: 12px; }
+  .rail::-webkit-scrollbar-thumb, .list::-webkit-scrollbar-thumb, .notice ul::-webkit-scrollbar-thumb {
+    border: 3px solid transparent; border-radius: 6px; background-color: var(--line-2); background-clip: content-box; }
+  .rail::-webkit-scrollbar-thumb:hover, .list::-webkit-scrollbar-thumb:hover, .notice ul::-webkit-scrollbar-thumb:hover {
+    background-color: var(--ink-3); }
+}
+@supports not selector(::-webkit-scrollbar) {
+  .rail, .list, .notice ul { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+}
 
 /* library rail */
-.rail { grid-area: rail; overflow-y: auto; padding: 12px 10px 20px; border-right: 1px solid var(--line); }
-.rail button { display: flex; width: 100%; align-items: baseline; gap: 8px; padding: 5px 8px; border: 0; border-radius: 6px;
-               background: none; text-align: left; }
-.rail button span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rail button:hover { background: var(--accent-soft); }
-.rail button[aria-current="true"] { background: var(--accent); color: var(--accent-ink); }
-.rail .n { margin-left: auto; font: 12px var(--font-mono); font-variant-numeric: tabular-nums; opacity: 0.75; }
-.rail details { margin-top: 14px; }
-.rail summary { display: flex; align-items: baseline; gap: 8px; padding: 4px 8px; border-radius: 6px; cursor: pointer;
-                font: 600 11px/1.3 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.rail summary:hover { background: var(--accent-soft); }
-.rail details button { padding-left: 16px; font-size: 14px; }
+.rail { grid-area: rail; overflow-y: auto; padding: 8px 12px 24px; background: var(--frame); border-right: 1px solid var(--line); }
+.rail button, .rail summary { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; margin: 0 0 4px;
+                              padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ink-2);
+                              text-align: left; }
+.rail button:hover, .rail summary:hover { background: var(--hover); color: var(--ink); }
+.rail button[aria-current="true"] { background: var(--current); color: var(--ink); font-weight: 500; }
+.rail .lab { display: flex; min-width: 0; white-space: pre; }
+.rail .lab span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rail .lab span + span { flex: none; }
+.rail .n { margin-left: auto; color: var(--ink-3); font: 12px/16px var(--mono); font-variant-numeric: tabular-nums; }
+.rail button[aria-current="true"] .n { color: var(--ink-2); }
+.rail .mark { width: 12px; height: 12px; color: var(--star); fill: currentColor; }
+.rail details { margin-top: 16px; }
+.rail summary { height: 24px; color: var(--ink-3); font-size: 12px; line-height: 16px; font-weight: 500; list-style: none; }
+.rail summary::-webkit-details-marker { display: none; }
+.rail summary .ic { width: 12px; height: 12px; transform: rotate(-90deg); }
+.rail details[open] > summary .ic { transform: none; }
+.rail details[open] > summary .n { display: none; }
 
 /* working area */
 .work { grid-area: work; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 20px;
-       border-bottom: 1px solid var(--line); }
-.bar h2 { margin: 0; font: 600 16px/1.3 var(--font-display); overflow-wrap: anywhere; }
-.bar .count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.bar .gap { flex: 1 1 0; }
-.bar label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
-.bar select { max-width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
-              font-size: 13px; }
-#place { display: none; }
-#folder[hidden] { display: none; }
+.bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px;
+       padding: 12px max(24px, calc(100% - 1304px)) 12px 24px; border-bottom: 1px solid var(--line); }
+.head { min-width: 0; margin-right: auto; }
+.head h2 { margin: 0; font: 500 16px/24px var(--sans); overflow-wrap: anywhere; }
+.head .count { display: block; color: var(--ink-3); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-left: auto; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.btn, .pick select, .tools > summary { height: 32px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--raise);
+                                        font-size: 13px; line-height: 20px; white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; padding: 0 12px; }
+.btn:hover, .pick select:hover, .tools > summary:hover { border-color: var(--ink-3); }
+.pick { position: relative; display: inline-flex; max-width: 100%; }
+.pick select { max-width: 100%; padding: 0 32px 0 12px; text-overflow: ellipsis; -webkit-appearance: none; appearance: none; }
+.pick .ic { position: absolute; right: 8px; top: 8px; color: var(--ink-3); pointer-events: none; }
+#placePick { display: none; }
+#folderPick select { max-width: 240px; }
+.check { display: inline-flex; align-items: center; gap: 8px; height: 32px; color: var(--ink-2); font-size: 13px;
+         white-space: nowrap; }
+.check input { flex: none; display: grid; place-content: center; width: 16px; height: 16px; margin: 0; border: 1px solid var(--ink-3);
+               border-radius: 4px; background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.check input::before { content: ""; width: 8px; height: 4px; margin-top: -2px; border: solid var(--page); border-width: 0 0 1.5px 1.5px;
+                       transform: rotate(-45deg); opacity: 0; }
+.check input:checked { border-color: var(--ink); background: var(--ink); }
+.check input:checked::before { opacity: 1; }
+.check input:checked + span { color: var(--ink); }
 .tools { position: relative; }
-.tools summary { list-style: none; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
-                 font-size: 13px; cursor: pointer; }
-.tools summary::-webkit-details-marker { display: none; }
-.tools .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; display: grid; gap: 2px; width: 290px; padding: 6px;
-               border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
-.tools .menu button { padding: 7px 9px; border: 0; border-radius: 6px; background: none; text-align: left; }
-.tools .menu button:hover { background: var(--accent-soft); }
-.tools .menu small { display: block; color: var(--muted); font-size: 12px; }
+.tools > summary { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 12px; list-style: none; }
+.tools > summary::-webkit-details-marker { display: none; }
+.tools > summary .ic { color: var(--ink-3); }
+.menu { position: absolute; right: 0; top: 40px; z-index: 5; width: 320px; padding: 4px; border: 1px solid var(--line-2);
+        border-radius: 12px; background: var(--pop); box-shadow: var(--float); }
+.menu button { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: none; text-align: left; }
+.menu button:hover { background: var(--hover); }
+.menu small { display: block; color: var(--ink-2); font-size: 12px; line-height: 16px; }
+.menu hr { height: 1px; margin: 4px 12px; border: 0; background: var(--line); }
+.menu p { margin: 0; padding: 8px 12px; color: var(--ink-2); font-size: 12px; line-height: 16px; }
 
-.notice { margin: 10px 20px 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--accent);
-          border-radius: 6px; background: var(--surface); font-size: 13.5px; }
-.notice.bad { border-left-color: var(--warn); }
-.notice ul { margin: 6px 0 0; padding-left: 18px; max-height: 160px; overflow-y: auto; font: 12px var(--font-mono); }
-.notice button { margin-left: 10px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 5px; background: none; font-size: 12px; }
+.notice { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: start; gap: 12px; max-width: 1280px;
+          margin: 12px 24px 0; padding: 12px 12px 12px 16px; border: 1px solid var(--line); border-radius: 12px;
+          background: var(--card); font-size: 13px; line-height: 20px; }
+.notice .dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--ink-3); }
+.notice.bad .dot { background: var(--bad); }
+.notice.ok .dot { background: var(--ok); }
+.notice ul { max-height: 160px; margin: 8px 0 0; padding: 0; overflow-y: auto; color: var(--ink-2); font: 12px/16px var(--mono);
+             list-style: none; }
+.notice li { padding: 2px 0; overflow-wrap: anywhere; }
+.notice .btn { height: 28px; }
 
 /* the list: every line is the same height, and only the visible ones exist */
 .list { flex: 1 1 0; min-height: 0; overflow-y: auto; position: relative; }
-.pad { position: relative; margin: 6px 12px 24px; }
+.pad { position: relative; max-width: 1296px; margin: 4px 16px 24px; }
 .grp, .row { position: absolute; left: 0; right: 0; height: var(--row); }
-.grp { display: flex; align-items: flex-end; gap: 10px; padding: 0 8px 5px; white-space: nowrap; overflow: hidden; }
-.grp b { font: 600 14px/1.3 var(--font-display); overflow: hidden; text-overflow: ellipsis; }
-.grp span { color: var(--muted); font: 12px var(--font-mono); }
-.row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto 30px; align-items: center; gap: 10px;
-       padding: 0 8px; border-radius: 7px; }
-.row:hover { background: var(--surface); }
-.row.cur { background: var(--accent-soft); }
-.row .go { width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface);
-           display: grid; place-items: center; padding: 0; }
-.row .go::before { content: ""; border-style: solid; border-width: 5px 0 5px 9px;
-                   border-color: transparent transparent transparent var(--ink); margin-left: 2px; }
-.row.playing .go { background: var(--accent); border-color: var(--accent); }
-.row.playing .go::before { width: 3px; height: 10px; margin: 0; border-width: 0 3px; border-style: solid;
-                           border-color: transparent var(--accent-ink); }
-.row .what { min-width: 0; height: 100%; border: 0; background: none; padding: 0; text-align: left; white-space: nowrap;
-             overflow: hidden; text-overflow: ellipsis; }
-.row .leaf { font-weight: 600; }
-.row .ctx { color: var(--muted); font-size: 13px; margin-left: 8px; }
-.row.heard .leaf { font-weight: 400; }
-.row.heard .leaf::after { content: " \2713"; color: var(--muted); font-size: 12px; }
-.row.broken .leaf { color: var(--warn); }
-.row .fmt { color: var(--muted); font: 11px var(--font-mono); text-transform: uppercase; }
-.row .dur { min-width: 52px; text-align: right; color: var(--muted); font: 12.5px var(--font-mono);
-            font-variant-numeric: tabular-nums; white-space: nowrap; }
-.row .star { width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 17px;
-             line-height: 1; padding: 0; }
+.grp { display: flex; align-items: flex-end; gap: 8px; padding: 0 8px 8px; overflow: hidden; color: var(--ink-2); font-size: 12px;
+       line-height: 16px; white-space: nowrap; }
+.grp b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; }
+.grp span { color: var(--ink-3); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 24px 64px 16px 28px; align-items: center; column-gap: 12px;
+       padding: 0 8px; border-radius: 8px; }
+.row:hover { background: var(--hover); }
+.row.cur { background: var(--current); }
+.row button { border: 0; background: none; padding: 0; }
+.row button:focus-visible { outline-offset: -2px; }
+.row .go { position: relative; height: 28px; border-radius: 6px; color: var(--ink-3); font: 12px/16px var(--mono);
+           font-variant-numeric: tabular-nums; }
+.row .no { display: block; text-align: right; }
+.row .go .ic { position: absolute; right: 0; top: 6px; color: var(--ink); opacity: 0; }
+.row:hover .no, .row .go:focus-visible .no, .row.cur .no { visibility: hidden; }
+.row:hover .i-play, .row .go:focus-visible .i-play, .row.cur .i-play { opacity: 1; }
+.row.playing .i-play { opacity: 0; }
+.row.playing .i-pause { opacity: 1; }
+.row .what { min-width: 0; height: 100%; overflow: hidden; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+.row .ctx { margin-left: 12px; color: var(--ink-3); font-size: 13px; }
+.row .said { display: none; }
+.row.heard .said { display: inline; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.row.heard .leaf { color: var(--ink-2); }
+.row.cur .leaf { color: var(--ink); font-weight: 500; }
+.row.broken .leaf { color: var(--bad); }
+.row .fmt { color: var(--ink-3); font: 12px/16px var(--mono); }
+.row .dur { color: var(--ink-2); font: 12px/16px var(--mono); font-variant-numeric: tabular-nums; text-align: right;
+            white-space: nowrap; }
+.row .tick { color: var(--ink-3); visibility: hidden; }
+.row.heard .tick { visibility: visible; }
+.row .star { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--ink-3); }
+.row .star .ic { opacity: 0; }
+.row:hover .star .ic, .row.cur .star .ic, .row .star:focus-visible .ic { opacity: 1; }
+.row .star:hover { color: var(--ink); }
 .row .star[aria-pressed="true"] { color: var(--star); }
-.empty { margin: 40px 20px; color: var(--muted); }
+.row .star[aria-pressed="true"] .ic { opacity: 1; fill: currentColor; }
+.empty { margin: 48px 24px; color: var(--ink-2); }
 
 /* transport */
-.deck { grid-area: deck; display: grid; grid-template-columns: auto minmax(0, 1.1fr) minmax(0, 1.4fr) auto; align-items: center;
-        gap: 10px 18px; padding: 10px 20px; border-top: 1px solid var(--line); background: var(--surface); }
-.keys { display: flex; align-items: center; gap: 6px; }
-.keys button { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); padding: 0;
-               font: 14px var(--font-mono); }
-.keys #playBtn { width: 44px; height: 44px; background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
-                 font-size: 16px; }
+.deck { grid-area: deck; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr) auto; align-items: center;
+        gap: 12px 24px; padding: 12px 24px; border-top: 1px solid var(--line); background: var(--frame); }
+.keys { display: flex; align-items: center; gap: 4px; }
+.keys button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px;
+               background: none; color: var(--ink-2); }
+.keys button:hover { background: var(--hover); color: var(--ink); }
+.keys button:active { transform: scale(0.97); }
+.keys #playBtn { width: 40px; height: 40px; margin: 0 4px; border-radius: 10px; background: var(--ink); color: var(--page); }
+.keys #playBtn:hover { opacity: 0.88; }
 .now { min-width: 0; }
-.now b { display: block; overflow-wrap: anywhere; }
-.now span { display: block; color: var(--muted); font: 12px var(--font-mono); overflow-wrap: anywhere; }
-.seek { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
-        font: 12.5px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); }
-.seek input, .opts input[type="range"] { width: 100%; accent-color: var(--accent); }
-.opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; }
-.opts label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.opts input[type="range"] { width: 90px; }
-.opts .tool { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-size: 12.5px; }
+.now > b, .now > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.now > b { font-weight: 500; }
+.now > span { color: var(--ink-3); font: 12px/16px var(--mono); }
+.now > .hint { font: 12px/20px var(--sans); }
+.deck.idle .now b { color: var(--ink-2); font-weight: 400; }
+.seek { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+.seek .at { min-width: 8ch; font: 500 20px/24px var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.seek .of { min-width: 8ch; color: var(--ink-3); font: 12px/16px var(--mono); font-variant-numeric: tabular-nums; }
+.deck.idle .at { color: var(--ink-3); }
+input[type="range"] { --fill: 0%; width: 100%; height: 20px; margin: 0; background: none; cursor: pointer;
+                      -webkit-appearance: none; appearance: none; }
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--ink) var(--fill), var(--line-2) var(--fill)); }
+input[type="range"]::-webkit-slider-thumb { width: 12px; height: 12px; margin-top: -4px; border: 0; border-radius: 50%;
+                                            background: var(--ink); -webkit-appearance: none; }
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line-2); }
+input[type="range"]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--ink); }
+input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--ink); }
+.opts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 16px; }
+.vol { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13px; white-space: nowrap; }
+.vol input { width: 96px; }
 
-@media (max-width: 860px) {
-  .app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "work" "deck"; }
+@media (max-width: 1359px) {
+  .deck { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr); }
+  .opts { grid-column: 1 / -1; }
+}
+@media (max-width: 859px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto;
+         grid-template-areas: "brand" "top" "work" "deck"; }
+  .brand { padding: 12px 16px 0; border: 0; background: var(--page); }
+  .top { flex-wrap: wrap; gap: 8px; padding: 4px 16px 12px; }
+  .meta { order: -1; flex: 1 1 100%; margin: 0; }
+  .find { flex: 1 1 100%; max-width: none; }
   .rail { display: none; }
-  #place { display: block; }
-  .deck { grid-template-columns: auto minmax(0, 1fr); }
-  .seek, .opts { grid-column: 1 / -1; }
+  /* the bar in three lines: where you are and the tools, then the two menus, then the filters */
+  .bar { gap: 12px; padding: 12px 16px; }
+  .ctl { display: contents; }
+  .head { flex: 1 1 calc(100% - 100px); margin: 0; }
+  .tools { order: 1; position: static; }
+  #placePick { order: 2; display: inline-flex; }
+  #folderPick { order: 3; }
+  #placePick, #folderPick { flex: 1 1 45%; min-width: 0; }
+  #placePick select, #folderPick select { width: 100%; min-width: 0; max-width: none; }
+  .filters { order: 4; flex: 1 1 100%; flex-wrap: nowrap; gap: 12px; }
+  .filters .pick { flex: 1 1 96px; min-width: 0; }
+  .filters .pick select { width: 100%; min-width: 0; padding-left: 8px; }
+  .menu { left: 16px; right: 16px; top: 56px; width: auto; }
+  .notice { margin: 12px 16px 0; }
+  .pad { margin: 4px 8px 16px; }
+  .row { grid-template-columns: 40px minmax(0, 1fr) 64px 16px 28px; column-gap: 8px; }
   .row .ctx, .row .fmt { display: none; }
+  .empty { margin: 32px 16px; }
+  .deck { grid-template-columns: auto minmax(0, 1fr); gap: 12px 16px; padding: 12px 16px; }
+  .seek, .opts { grid-column: 1 / -1; }
+  .opts { justify-content: flex-start; }
+}
+@media (hover: none) {
+  .row .star .ic { opacity: 1; }
+  .find kbd, .hint .keyed { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .row, .rail button { transition: background-color 0.12s; }
+  .row, .rail button, .rail summary, .menu button, .keys button, .btn, .pick select, .tools > summary {
+    transition: background-color 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease),
+                opacity 140ms var(--ease), transform 140ms var(--ease); }
+  .rail summary .ic { transition: transform 160ms var(--ease); }
+  .tools[open] .menu { animation: rise 180ms var(--ease); }
+  @keyframes rise { from { opacity: 0; transform: translateY(-4px); } }
 }
 </style>
 </head>
 <body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-play" viewBox="0 0 16 16"><path fill="currentColor" d="M5.75 3.75v8.5L12.25 8z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 16 16"><path fill="currentColor" d="M5 4.25h1v7.5H5zM10 4.25h1v7.5h-1z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 16 16"><path fill="currentColor" d="M12 4.25v7.5L6.5 8z"/><path d="M4.25 4.25v7.5"/></symbol>
+  <symbol id="i-next" viewBox="0 0 16 16"><path fill="currentColor" d="M4 4.25v7.5L9.5 8z"/><path d="M11.75 4.25v7.5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2L9.59 6.42L14.09 6.62L10.57 9.43L11.76 13.78L8 11.3L4.24 13.78L5.43 9.43L1.91 6.62L6.41 6.42Z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-6.5"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.25"/><path d="M10.25 10.25l3.25 3.25"/></symbol>
+</svg>
 <div class="app">
+  <div class="brand"><h1>Wizard101 sound library</h1></div>
   <header class="top">
-    <div class="brand">
-      <h1>Wizard101 sound library</h1>
-      <p id="summary"></p>
-    </div>
     <div class="find">
-      <label class="vh" for="q">Search the sounds</label>
-      <input id="q" type="search" placeholder="Search by name, folder or archive" autocomplete="off" spellcheck="false">
+      <label class="vh" for="q">Search the sounds by name, folder or archive</label>
+      <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="q" type="search" placeholder="Search" autocomplete="off" spellcheck="false">
+      <kbd>/</kbd>
     </div>
+    <p class="meta" id="summary"></p>
   </header>
 
   <nav class="rail" id="rail" aria-label="Library"></nav>
 
   <main class="work">
     <div class="bar">
-      <h2 id="where">Music and sound effects</h2>
-      <span class="count" id="count"></span>
-      <label class="vh" for="place">Part of the library</label>
-      <select id="place"></select>
-      <label class="vh" for="folder">Folder</label>
-      <select id="folder" hidden></select>
-      <span class="gap"></span>
-      <label for="onlyStar"><input type="checkbox" id="onlyStar"> Starred only</label>
-      <label for="onlyNew"><input type="checkbox" id="onlyNew"> Not played yet</label>
-      <label for="sort">Sort
-        <select id="sort">
-          <option value="folder">Folder order</option>
-          <option value="name">Name</option>
-          <option value="long">Longest first</option>
-          <option value="short">Shortest first</option>
-        </select>
-      </label>
-      <details class="tools" id="tools">
-        <summary>Tools</summary>
-        <div class="menu">
-          <button type="button" id="checkBtn">Check that these files are here<small>Checks the list shown now. Use after copying the folder to another computer</small></button>
-          <button type="button" id="saveMarks">Save my stars to a file<small>To carry them to another computer or browser</small></button>
-          <button type="button" id="loadMarks">Load stars from a file</button>
-          <button type="button" id="csvBtn">Export this list as a spreadsheet<small>The sounds shown now, as CSV</small></button>
-          <button type="button" id="clearHeard">Forget what I have played</button>
+      <div class="head">
+        <h2 id="where">Music and sound effects</h2>
+        <span class="count" id="count"></span>
+      </div>
+      <div class="ctl">
+        <span class="pick" id="placePick">
+          <label class="vh" for="place">Part of the library</label>
+          <select id="place"></select>
+          <svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </span>
+        <span class="pick" id="folderPick" hidden>
+          <label class="vh" for="folder">Folder</label>
+          <select id="folder"></select>
+          <svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </span>
+        <div class="filters">
+          <label class="check" for="onlyStar"><input type="checkbox" id="onlyStar"><span>Starred only</span></label>
+          <label class="check" for="onlyNew"><input type="checkbox" id="onlyNew"><span>Not played yet</span></label>
+          <span class="pick">
+            <label class="vh" for="sort">Sort</label>
+            <select id="sort">
+              <option value="folder">By folder</option>
+              <option value="name">By name</option>
+              <option value="long">Longest first</option>
+              <option value="short">Shortest first</option>
+            </select>
+            <svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </span>
         </div>
-      </details>
+        <details class="tools" id="tools">
+          <summary>Tools<svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <div class="menu">
+            <button type="button" id="checkBtn">Check these files<small>Opens every sound in the list shown, to confirm it was copied</small></button>
+            <button type="button" id="saveMarks">Save stars to a file<small>Stars and ticks, for another computer or browser</small></button>
+            <button type="button" id="loadMarks">Load stars from a file<small>Adds them to the stars already here</small></button>
+            <button type="button" id="csvBtn">Export this list as CSV<small>The sounds shown now, for a spreadsheet</small></button>
+            <hr>
+            <button type="button" id="clearHeard">Forget what I have played<small>Clears every tick and keeps your stars</small></button>
+            <p>Works offline. Keep this page inside the audio folder, beside the archive folders.</p>
+          </div>
+        </details>
+      </div>
     </div>
-    <div class="notice" id="notice" hidden></div>
+    <div class="notice" id="notice" aria-live="polite" hidden></div>
     <div class="list" id="list" tabindex="-1">
       <div class="pad" id="pad" role="list"></div>
     </div>
   </main>
 
-  <footer class="deck">
+  <footer class="deck idle" id="deck">
     <div class="keys">
-      <button type="button" id="prevBtn" aria-label="Previous sound" title="Previous (Up arrow)">&#9650;</button>
-      <button type="button" id="playBtn" aria-label="Play" title="Play or pause (Space)">&#9654;</button>
-      <button type="button" id="nextBtn" aria-label="Next sound" title="Next (Down arrow)">&#9660;</button>
+      <button type="button" id="prevBtn" aria-label="Previous sound" title="Previous (Up arrow)"><svg class="ic" aria-hidden="true"><use href="#i-prev"/></svg></button>
+      <button type="button" id="playBtn" aria-label="Play" title="Play or pause (Space)"><svg class="ic" aria-hidden="true"><use id="playUse" href="#i-play"/></svg></button>
+      <button type="button" id="nextBtn" aria-label="Next sound" title="Next (Down arrow)"><svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></button>
     </div>
     <div class="now">
       <b id="nowName">Nothing playing</b>
-      <span id="nowPath">Pick a sound, or press Space to start from the top of the list.</span>
+      <span id="nowPath" hidden></span>
+      <span class="hint" id="nowHint">Pick a sound<span class="keyed">, or press <kbd>Space</kbd> to begin</span></span>
     </div>
     <div class="seek">
-      <span id="tNow">0:00</span>
+      <span class="at" id="tNow">0:00.00</span>
       <label class="vh" for="seek">Position</label>
       <input id="seek" type="range" min="0" max="1000" value="0" step="1">
-      <span id="tAll">0:00</span>
+      <span class="of" id="tAll">0:00.00</span>
     </div>
     <div class="opts">
-      <label for="auto"><input type="checkbox" id="auto" checked> Play next automatically</label>
-      <label for="loop"><input type="checkbox" id="loop"> Repeat</label>
-      <label for="vol">Volume <input id="vol" type="range" min="0" max="100" value="100"></label>
-      <button type="button" class="tool" id="copyPath" title="Copy the file's path inside this folder">Copy path</button>
+      <label class="check" for="auto"><input type="checkbox" id="auto" checked><span>Play next automatically</span></label>
+      <label class="check" for="loop"><input type="checkbox" id="loop"><span>Repeat</span></label>
+      <label class="vol" for="vol">Volume <input id="vol" type="range" min="0" max="100" value="100"></label>
+      <button type="button" class="btn" id="copyPath" title="Copy the file's path inside this folder">Copy path</button>
     </div>
   </footer>
 </div>
 
 <audio id="au" preload="auto"></audio>
 <input type="file" id="marksFile" accept=".json,application/json" hidden>
+<template id="tIcon"><svg class="ic" aria-hidden="true"><use/></svg></template>
+<template id="tRow"><div class="row" role="listitem"><button type="button" class="go"><span class="no"></span><svg class="ic i-play" aria-hidden="true"><use href="#i-play"/></svg><svg class="ic i-pause" aria-hidden="true"><use href="#i-pause"/></svg></button><button type="button" class="what"><span class="leaf"></span><span class="said">, played</span></button><span class="fmt"></span><span class="dur"></span><svg class="ic tick" aria-hidden="true"><use href="#i-check"/></svg><button type="button" class="star"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></button></div></template>
 <script type="application/json" id="data">__DATA__</script>
 <script>
 (function () {
   'use strict';
   var DATA = JSON.parse(document.getElementById('data').textContent);
   var KEY = 'wizaudio-sound-library.v1';
-  var ROW = 36;        // px; must match --row in the stylesheet
+  function $(id) { return document.getElementById(id); }
+  // the height of one line of the list is set in the stylesheet, which makes it taller for touch
+  var ROW = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--row'), 10) || 36;
   var EXTRA = 12;      // lines built above and below what is on screen
   var PROBES = 4;      // files checked at the same time by the file check
-  function $(id) { return document.getElementById(id); }
+  var STILL = !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var au = $('au'), listEl = $('list'), padEl = $('pad');
+  var tRow = $('tRow').content.firstElementChild, tIcon = $('tIcon').content.firstElementChild;
+  function icon(name, cls) {
+    var s = tIcon.cloneNode(true);
+    if (cls) { s.classList.add(cls); }
+    s.firstElementChild.setAttribute('href', '#i-' + name);
+    return s;
+  }
 
   // ---- the library ---------------------------------------------------------
   var CAT_NAME = { music: 'Music', sfx: 'Sound effects', dialogue: 'Voice-over' };
@@ -296,31 +464,43 @@ button { cursor: pointer; }
                                                  vol: prefs.vol, auto: prefs.auto }));
     } catch (e) {
       canStore = false;
-      note('This browser has stopped remembering stars and played marks for this page. Use Tools \u203a Save my stars to a file to keep them.', true);
+      note('This browser has stopped remembering stars and played marks for this page. Use Tools \u203a Save stars to a file to keep them.', true);
     }
   }
   function persist() { if (!saveTimer) { saveTimer = setTimeout(persistNow, 800); } }
   window.addEventListener('pagehide', function () { if (saveTimer) { clearTimeout(saveTimer); persistNow(); } });
 
   // ---- formatting ------------------------------------------------------------
-  function clock(sec) {
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  // a length is written one way everywhere: minutes, seconds and hundredths, as 2:04.40
+  function stamp(sec) {
     if (!isFinite(sec) || sec < 0) { sec = 0; }
-    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = Math.floor(sec % 60);
-    return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    var c = Math.round(sec * 100), h = Math.floor(c / 360000), m = Math.floor(c % 360000 / 6000);
+    return (h ? h + ':' + two(m) : m) + ':' + two(Math.floor(c % 6000 / 100)) + '.' + two(c % 100);
   }
-  function length(ms) {
-    if (!ms) { return ''; }
-    if (ms < 10000) { return (ms / 1000).toFixed(2) + ' s'; }
-    if (ms < 60000) { return (ms / 1000).toFixed(1) + ' s'; }
-    return clock(ms / 1000);
-  }
+  function length(ms) { return ms ? stamp(ms / 1000) : ''; }
   function total(ms) {
-    var min = Math.round(ms / 60000);
-    return min >= 60 ? Math.floor(min / 60) + ' h ' + (min % 60) + ' min' : min + ' min';
+    var sec = Math.round(ms / 1000), min = Math.round(ms / 60000);
+    if (sec < 60) { return sec + ' s'; }
+    if (min < 60) { return min + ' min'; }
+    return Math.floor(min / 60) + ' h' + (min % 60 ? ' ' + (min % 60) + ' min' : '');
   }
   function count(n) { return n.toLocaleString('en-US'); }
   function plural(n, one, many) { return count(n) + ' ' + (n === 1 ? one : many); }
   function url(it) { return it.f.split('/').map(encodeURIComponent).join('/'); }
+  function spaced(path) { return path.replace(/\//g, ' / '); }
+  // most archives are called Something-WorldData; the rail leaves that ending off
+  function brief(arc) { return arc.replace(/-WorldData$/, ''); }
+  // Archive names differ mostly at the end, so when one is too long for the rail it is the middle that
+  // gives way. This is where the part that always stays begins: the longest ending of up to 18 letters
+  // that starts at a - or _, or the last 12 letters where there is no such place.
+  function ending(label) {
+    if (label.length <= 22) { return label.length; }
+    for (var p = label.length - 18; p <= label.length - 6; p++) {
+      if (label.charAt(p) === '-' || label.charAt(p) === '_') { return p; }
+    }
+    return label.length - 12;
+  }
 
   // ---- library rail ----------------------------------------------------------
   // kind: main (music and sound effects), all, star, cat (one category), arc (one archive of a category)
@@ -344,24 +524,30 @@ button { cursor: pointer; }
     var rail = $('rail'), pick = $('place');
     rail.textContent = '';
     pick.textContent = '';
-    function entry(parent, label, n, kind, cat, arc, indent) {
+    function entry(parent, label, n, kind, cat, arc) {
       var b = document.createElement('button');
       b.type = 'button';
       b.dataset.kind = kind; b.dataset.cat = cat; b.dataset.arc = arc;
-      var s = document.createElement('span'); s.textContent = label; s.title = label;
+      b.title = arc || label;
+      var s = document.createElement('span'); s.className = 'lab';
+      var keep = kind === 'arc' ? ending(label) : label.length;
+      var head = document.createElement('span'); head.textContent = label.slice(0, keep); s.appendChild(head);
+      if (keep < label.length) { var tail = document.createElement('span'); tail.textContent = label.slice(keep); s.appendChild(tail); }
+      b.appendChild(s);
+      if (kind === 'star') { b.appendChild(icon('star', 'mark')); }
       var c = document.createElement('span'); c.className = 'n'; c.textContent = count(n);
       if (kind === 'star') { c.id = 'starCount'; }
-      b.appendChild(s); b.appendChild(c);
+      b.appendChild(c);
       parent.appendChild(b);
       var o = document.createElement('option');
       o.value = kind + '|' + cat + '|' + arc;
-      o.textContent = (indent ? '\u00a0\u00a0\u00a0' : '') + label + (kind === 'star' ? '' : ' (' + count(n) + ')');
+      o.textContent = (kind === 'arc' ? '\u00a0\u00a0\u00a0' : '') + label + (kind === 'star' ? '' : ' (' + count(n) + ')');
       pick.appendChild(o);
     }
     var voice = VOICE === -1 ? 0 : nCat[VOICE];
-    entry(rail, 'Music and sound effects', items.length - voice, 'main', -1, '', false);
-    entry(rail, 'Everything', items.length, 'all', -1, '', false);
-    entry(rail, 'Starred', Object.keys(marks.stars).length, 'star', -1, '', false);
+    entry(rail, 'Music and sound effects', items.length - voice, 'main', -1, '');
+    entry(rail, 'Everything', items.length, 'all', -1, '');
+    entry(rail, 'Starred', Object.keys(marks.stars).length, 'star', -1, '');
     CATS.forEach(function (label, c) {
       if (!nCat[c]) { return; }
       var box = document.createElement('details');
@@ -369,11 +555,11 @@ button { cursor: pointer; }
       var sum = document.createElement('summary');
       var s = document.createElement('span'); s.textContent = label;
       var n = document.createElement('span'); n.className = 'n'; n.textContent = count(nCat[c]);
-      sum.appendChild(s); sum.appendChild(n);
+      sum.appendChild(s); sum.appendChild(icon('chevron')); sum.appendChild(n);
       box.appendChild(sum);
-      entry(box, 'All ' + label.toLowerCase(), nCat[c], 'cat', c, '', false);
+      entry(box, 'All ' + label.toLowerCase(), nCat[c], 'cat', c, '');
       Object.keys(byCat[c]).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; })
-        .forEach(function (arc) { entry(box, arc, byCat[c][arc], 'arc', c, arc, true); });
+        .forEach(function (arc) { entry(box, brief(arc), byCat[c][arc], 'arc', c, arc); });
       rail.appendChild(box);
     });
     rail.addEventListener('click', function (e) {
@@ -400,12 +586,12 @@ button { cursor: pointer; }
     $('place').value = want;
     var pick = $('folder'), subs = kind === 'arc' ? (subsOf[cat + '|' + arc] || []) : [];
     pick.textContent = '';
-    pick.hidden = subs.length < 2;
-    if (!pick.hidden) {
+    $('folderPick').hidden = subs.length < 2;
+    if (subs.length >= 2) {
       var all = document.createElement('option'); all.value = '*'; all.textContent = 'All ' + subs.length + ' folders';
       pick.appendChild(all);
       subs.forEach(function (sub) {
-        var o = document.createElement('option'); o.value = '=' + sub; o.textContent = sub || '(top of the archive)';
+        var o = document.createElement('option'); o.value = '=' + sub; o.textContent = sub ? spaced(sub) : '(top of the archive)';
         pick.appendChild(o);
       });
     }
@@ -455,7 +641,7 @@ button { cursor: pointer; }
       ms += it.d;
       if (grouped && it.dir !== lastDir) {
         lastDir = it.dir;
-        head = { head: sel.kind === 'arc' ? (it.sub || '(top of the archive)') : it.dir.replace(/\//g, ' \u203a '), n: 0 };
+        head = { head: sel.kind === 'arc' ? (it.sub ? spaced(it.sub) : '(top of the archive)') : spaced(it.dir), n: 0 };
         lines.push(head);
       }
       if (head) { head.n++; }
@@ -464,7 +650,7 @@ button { cursor: pointer; }
       lines.push(it);
     }
     $('where').textContent = selLabel();
-    $('count').textContent = plural(view.length, 'sound', 'sounds') + ', ' + total(ms)
+    $('count').textContent = plural(view.length, 'sound', 'sounds') + ' \u00b7 ' + total(ms)
       + (sel.kind === 'main' && words.length ? ' \u00b7 without voice-over' : '');
     padEl.style.height = (lines.length * ROW) + 'px';
     var old = listEl.querySelector('.empty');
@@ -472,8 +658,14 @@ button { cursor: pointer; }
     if (!view.length) {
       var p = document.createElement('p');
       p.className = 'empty';
-      p.textContent = sel.kind === 'star' && !words.length ? 'No starred sounds yet. Press the star on a row, or S while it plays.'
-                                                            : 'Nothing matches. Clear the search or the filters to see more.';
+      if (sel.kind === 'star' && !words.length) {
+        var key = document.createElement('kbd'); key.textContent = 'S';
+        p.appendChild(document.createTextNode('No starred sounds yet. Press the star on a line, or '));
+        p.appendChild(key);
+        p.appendChild(document.createTextNode(' while a sound plays.'));
+      } else {
+        p.textContent = 'Nothing matches. Clear the search or the filters to see more.';
+      }
       listEl.appendChild(p);
     }
     listEl.scrollTop = 0;
@@ -502,27 +694,21 @@ button { cursor: pointer; }
     return g;
   }
   function row(it, grouped) {
-    var li = document.createElement('div');
-    li.className = 'row';
-    li.setAttribute('role', 'listitem');
+    var li = tRow.cloneNode(true);
     li.dataset.i = it.i;
-    var go = document.createElement('button');
-    go.type = 'button'; go.className = 'go'; go.setAttribute('aria-label', 'Play ' + it.leaf);
-    var what = document.createElement('button');
-    what.type = 'button'; what.className = 'what'; what.title = it.f;
-    var leaf = document.createElement('span'); leaf.className = 'leaf'; leaf.textContent = it.leaf;
-    what.appendChild(leaf);
+    // the number is the line's place in the list as it is shown now; the play mark takes its place on the current line
+    li.querySelector('.go').setAttribute('aria-label', 'Play ' + it.leaf);
+    li.querySelector('.no').textContent = count(viewPos[it.i] + 1);
+    var what = li.querySelector('.what');
+    what.title = it.f;
+    li.querySelector('.leaf').textContent = it.leaf;
     if (!grouped) {
-      var c = document.createElement('span'); c.className = 'ctx'; c.textContent = it.dir.replace(/\//g, ' \u203a ');
+      var c = document.createElement('span'); c.className = 'ctx'; c.textContent = spaced(it.dir);
       what.appendChild(c);
     }
-    li.appendChild(go); li.appendChild(what);
-    var fmt = document.createElement('span'); fmt.className = 'fmt'; fmt.textContent = it.ext; li.appendChild(fmt);
-    var d = document.createElement('span'); d.className = 'dur'; d.textContent = length(it.d); li.appendChild(d);
-    var st = document.createElement('button');
-    st.type = 'button'; st.className = 'star'; st.textContent = '\u2605';
-    st.setAttribute('aria-label', 'Star ' + it.leaf);
-    li.appendChild(st);
+    li.querySelector('.fmt').textContent = it.ext;
+    li.querySelector('.dur').textContent = length(it.d);
+    li.querySelector('.star').setAttribute('aria-label', 'Star ' + it.leaf);
     paint(it, li);
     return li;
   }
@@ -550,7 +736,10 @@ button { cursor: pointer; }
   });
 
   // ---- playing -------------------------------------------------------------------
-  var cur = -1, broken = {}, failsInARow = 0;
+  var cur = -1, broken = {}, failsInARow = 0, seeking = false, ticking = 0;
+  // a slider shows how far along it is by filling its track up to the handle
+  function fill(el) { el.style.setProperty('--fill', (100 * (el.value - el.min) / (el.max - el.min)) + '%'); }
+  function setRange(el, value) { el.value = value; fill(el); }
   function play(it) {
     if (!it) { return; }
     if (cur === it.i && au.src) {
@@ -561,10 +750,15 @@ button { cursor: pointer; }
     cur = it.i;
     if (before) { paint(before); }
     au.src = url(it);
+    $('deck').classList.remove('idle');
     $('nowName').textContent = it.leaf;
+    $('nowHint').hidden = true;
+    $('nowPath').hidden = false;
     $('nowPath').textContent = it.f;
-    $('tAll').textContent = clock(it.d / 1000);
-    $('seek').value = 0;
+    $('nowPath').title = it.f;
+    $('tNow').textContent = stamp(0);
+    $('tAll').textContent = stamp(it.d / 1000);
+    setRange($('seek'), 0);
     start();
     reveal(it);
     paint(it);
@@ -598,19 +792,39 @@ button { cursor: pointer; }
     if (sc) { sc.textContent = count(Object.keys(marks.stars).length); }
     if (sel.kind === 'star' || $('onlyStar').checked) { refresh(); }
   }
-  au.addEventListener('play', function () { $('playBtn').innerHTML = '&#10073;&#10073;'; $('playBtn').setAttribute('aria-label', 'Pause'); if (items[cur]) { paint(items[cur]); } });
-  au.addEventListener('pause', function () { $('playBtn').innerHTML = '&#9654;'; $('playBtn').setAttribute('aria-label', 'Play'); if (items[cur]) { paint(items[cur]); } });
+  function showTime() {
+    if (seeking) { return; }
+    $('tNow').textContent = stamp(au.currentTime);
+    if (isFinite(au.duration) && au.duration > 0) { setRange($('seek'), Math.round(1000 * au.currentTime / au.duration)); }
+  }
+  // while a sound plays the clock runs with the screen, so the hundredths turn over evenly
+  function tick() {
+    showTime();
+    ticking = au.paused || au.ended ? 0 : requestAnimationFrame(tick);
+  }
+  au.addEventListener('play', function () {
+    $('playUse').setAttribute('href', '#i-pause');
+    $('playBtn').setAttribute('aria-label', 'Pause');
+    if (items[cur]) { paint(items[cur]); }
+    if (!STILL && !ticking) { ticking = requestAnimationFrame(tick); }
+  });
+  au.addEventListener('pause', function () {
+    $('playUse').setAttribute('href', '#i-play');
+    $('playBtn').setAttribute('aria-label', 'Play');
+    if (items[cur]) { paint(items[cur]); }
+  });
   au.addEventListener('playing', function () {
     var it = items[cur];
     failsInARow = 0;
     if (it && !marks.heard[it.f]) { marks.heard[it.f] = 1; persist(); paint(it); }
     document.title = (it ? it.leaf + ' \u2013 ' : '') + 'Wizard101 sound library';
+    if (!STILL && !ticking) { ticking = requestAnimationFrame(tick); }   // a repeat starts again without a play event
   });
-  au.addEventListener('loadedmetadata', function () { if (isFinite(au.duration)) { $('tAll').textContent = clock(au.duration); } });
-  au.addEventListener('timeupdate', function () {
-    $('tNow').textContent = clock(au.currentTime);
-    if (!seeking && isFinite(au.duration) && au.duration > 0) { $('seek').value = Math.round(1000 * au.currentTime / au.duration); }
+  au.addEventListener('loadedmetadata', function () {
+    // the list already says how long the sound is; the browser's own figure is used only where the list has none
+    if (!(items[cur] && items[cur].d) && isFinite(au.duration)) { $('tAll').textContent = stamp(au.duration); }
   });
+  au.addEventListener('timeupdate', showTime);
   au.addEventListener('ended', function () {
     if ($('loop').checked) { au.currentTime = 0; start(); return; }
     if ($('auto').checked) { step(1); }
@@ -633,13 +847,16 @@ button { cursor: pointer; }
     // keep walking, so one missing file does not stop a long listen
     if ($('auto').checked) { setTimeout(function () { if (items[cur] === it) { step(1); } }, 300); }
   });
-  var seeking = false;
-  $('seek').addEventListener('input', function () { seeking = true; if (isFinite(au.duration)) { $('tNow').textContent = clock(au.duration * this.value / 1000); } });
+  $('seek').addEventListener('input', function () {
+    seeking = true;
+    fill(this);
+    if (isFinite(au.duration)) { $('tNow').textContent = stamp(au.duration * this.value / 1000); }
+  });
   $('seek').addEventListener('change', function () { if (isFinite(au.duration)) { au.currentTime = au.duration * this.value / 1000; } seeking = false; });
   $('playBtn').addEventListener('click', function () { if (cur === -1) { step(1); } else { play(items[cur]); } });
   $('prevBtn').addEventListener('click', function () { step(-1); });
   $('nextBtn').addEventListener('click', function () { step(1); });
-  $('vol').addEventListener('input', function () { au.volume = this.value / 100; prefs.vol = +this.value; persist(); });
+  $('vol').addEventListener('input', function () { fill(this); au.volume = this.value / 100; prefs.vol = +this.value; persist(); });
   $('auto').addEventListener('change', function () { prefs.auto = this.checked; persist(); });
   $('copyPath').addEventListener('click', function () {
     var it = items[cur];
@@ -662,7 +879,7 @@ button { cursor: pointer; }
     if (e.ctrlKey || e.metaKey || e.altKey) { return; }
     if (e.key === ' ') {
       // Space presses whatever has the focus, except inside the list: there it always plays or
-      // pauses the current sound, so it keeps working after a row was clicked (Enter plays a focused row)
+      // pauses the current sound, so it keeps working after a line was clicked (Enter plays a focused line)
       if (tag === 'summary' || tag === 'input' || (tag === 'button' && !e.target.closest('#pad'))) { return; }
       e.preventDefault();
       if (cur === -1) { step(1); } else { play(items[cur]); }
@@ -676,20 +893,23 @@ button { cursor: pointer; }
   });
 
   // ---- notices and tools -----------------------------------------------------------
-  function note(text, bad, lines, action) {
+  // kind: true for something wrong, 'ok' for a check that passed, anything else for plain news
+  function note(text, kind, lines, action) {
     var n = $('notice');
     n.hidden = false;
-    n.className = 'notice' + (bad ? ' bad' : '');
-    n.textContent = text;
+    n.className = 'notice' + (kind === true ? ' bad' : kind === 'ok' ? ' ok' : '');
+    n.textContent = '';
+    var dot = document.createElement('span'); dot.className = 'dot';
+    var msg = document.createElement('div'); msg.textContent = text;
     if (lines && lines.length) {
       var ul = document.createElement('ul');
       lines.forEach(function (l) { var li = document.createElement('li'); li.textContent = l; ul.appendChild(li); });
-      n.appendChild(ul);
+      msg.appendChild(ul);
     }
     var x = document.createElement('button');
-    x.type = 'button'; x.textContent = action ? action.label : 'Dismiss';
-    x.addEventListener('click', action ? action.run : function () { n.hidden = true; });
-    n.appendChild(x);
+    x.type = 'button'; x.className = 'btn'; x.textContent = action ? action.label : 'Dismiss';
+    x.addEventListener('click', action ? action.run : function () { n.hidden = true; draw(true); });
+    n.appendChild(dot); n.appendChild(msg); n.appendChild(x);
     draw(true);   // the notice changes how tall the list is
   }
   function download(name, text, type) {
@@ -758,7 +978,7 @@ button { cursor: pointer; }
                           + 'with a shorter path, such as the top of a drive.'
                         : 'If they were not copied, copy them again from the original folder.'), true, shown);
       } else {
-        note('All ' + count(list.length) + ' files in this list are here and open correctly (checked in ' + secs + ' s).', false);
+        note('All ' + count(list.length) + ' files in this list are here and open correctly (checked in ' + secs + ' s).', 'ok');
       }
     }
     for (var p = 0; p < Math.min(PROBES, list.length); p++) {
@@ -819,19 +1039,20 @@ button { cursor: pointer; }
   document.addEventListener('click', function (e) { if (!e.target.closest('#tools')) { closeTools(); } });
 
   // ---- start -----------------------------------------------------------------------------
-  var perCat = CATS.map(function () { return 0; }), ms = 0;
-  items.forEach(function (it) { perCat[it.c]++; ms += it.d; });
-  $('summary').textContent = count(items.length) + ' sounds from Wizard101' + (DATA.build ? ' (build ' + DATA.build + ')' : '') + ': '
-    + CATS.map(function (label, c) { return count(perCat[c]) + ' ' + label.toLowerCase(); }).join(', ') + '; ' + total(ms)
-    + ' in all. Works offline; keep this page inside the audio folder.';
-  $('vol').value = prefs.vol; au.volume = prefs.vol / 100;
+  var ms = 0;
+  items.forEach(function (it) { ms += it.d; });
+  $('summary').textContent = plural(items.length, 'sound', 'sounds') + ' \u00b7 ' + total(ms)
+    + (DATA.build ? ' \u00b7 build ' + DATA.build : '');
+  $('summary').title = $('summary').textContent;
+  setRange($('vol'), prefs.vol); au.volume = prefs.vol / 100;
+  fill($('seek'));
   $('auto').checked = prefs.auto;
   var typing = 0;
   $('q').addEventListener('input', function () { clearTimeout(typing); typing = setTimeout(refresh, 120); });
   ['onlyStar', 'onlyNew', 'sort'].forEach(function (id) { $(id).addEventListener('change', refresh); });
   buildRail();
   choose('main', -1, '');
-  if (!canStore) { note('This browser will not remember stars between visits for a page opened from a folder. Use Tools \u203a Save my stars to a file.', false); }
+  if (!canStore) { note('This browser will not remember stars between visits for a page opened from a folder. Use Tools \u203a Save stars to a file.', false); }
   window.soundLibrary = { items: items, view: function () { return view; }, lines: function () { return lines; }, choose: choose,
                           play: play, step: step, audio: au, check: checkFiles, marks: marks };
   // On Windows a browser cannot open a file whose full path is longer than 259 characters. When this
