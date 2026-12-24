@@ -1,0 +1,10 @@
+# Extracted game audio and game archives are KingsIsle's copyrighted
+# material and must never be committed.
+wizard101-audio/
+.wizaudio/
+*.wad
+*.sqlite
+*.part
+
+__pycache__/
+*.pyc
