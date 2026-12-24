@@ -71,7 +71,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import closing
 from urllib.parse import quote, urlsplit
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 CATEGORIES = ("music", "sfx", "dialogue")
 STATE_DIR = ".wizaudio"
