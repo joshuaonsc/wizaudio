@@ -5,233 +5,520 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wizard101 sound library</title>
 <style>
-/* A fixed desk: library rail on the left, the working list in the middle, the
-   transport docked along the bottom. Nothing is loaded from the network, and
-   the list only ever builds the rows that are on screen, so fifty thousand
-   sounds scroll as easily as fifty. */
+/* The page is laid out as a cue sheet for a game's sound bank: the library down the side,
+   the cues in the middle with their lengths in the margin, a transport along the bottom.
+   Surfaces are neutral grey. The one colour, an amber, is kept for what is playing, what is
+   starred and how far through the listening you are. Every length is written m:ss.cc.
+   Nothing is loaded from the network: no fonts, no images, no scripts. The list only ever
+   builds the rows that are on screen, so fifty thousand sounds scroll as easily as fifty. */
 :root {
-  --bg: #eceaf3;
-  --surface: #ffffff;
-  --ink: #1a1726;
-  --muted: #5d5870;
-  --line: #d6d2e2;
-  --accent: #5a3fb0;
-  --accent-ink: #ffffff;
-  --accent-soft: #e6dffa;
-  --star: #b67a00;
-  --warn: #b3261e;
-  --row: 36px;
-  --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  --page: #fafaf9;
+  --side: #f5f5f3;
+  --card: #ffffff;
+  --on: #ffffff;
+  --pop: #ffffff;
+  --ink: #191817;
+  --ink-2: #55534f;
+  --ink-3: #6e6c67;
+  --line: rgba(25, 24, 23, 0.08);
+  --line-2: rgba(25, 24, 23, 0.16);
+  --hover: rgba(25, 24, 23, 0.05);
+  --field: rgba(25, 24, 23, 0.05);
+  --accent: #d4620f;
+  --neg: #c62828;
+  --pos: #16a34a;
+  --key: #191817;
+  --key-hover: #33312f;
+  --key-ink: #ffffff;
+  --key-edge: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --knob: #ffffff;
+  --knob-on: #ffffff;
+  --edge: inset 0 0 0 1px rgba(25, 24, 23, 0.08), 0 1px 2px rgba(0, 0, 0, 0.05);
+  --pop-edge: 0 0 0 1px rgba(25, 24, 23, 0.08), 0 8px 24px rgba(0, 0, 0, 0.06);
+  --font-ui: Bahnschrift, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --row: 32px;         /* the height of one sound in the list; the script reads it */
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12101a; --surface: #1b1827; --ink: #e9e6f3; --muted: #9a94ad; --line: #2e2a3f;
-    --accent: #b8a4ff; --accent-ink: #1a1040; --accent-soft: #2a2350; --star: #f0c04a; --warn: #ff8a80;
+  :root:not([data-theme="light"]) {
+    --page: #151514; --side: #101010; --card: #1a1a19; --on: #242423; --pop: #242423;
+    --ink: #eeedeb; --ink-2: #b0afab; --ink-3: #8f8e89;
+    --line: rgba(238, 237, 235, 0.08); --line-2: rgba(238, 237, 235, 0.16);
+    --hover: rgba(238, 237, 235, 0.06); --field: rgba(238, 237, 235, 0.07);
+    --accent: #f2994a; --neg: #f07a7a; --pos: #4cc38a;
+    --key: #eeedeb; --key-hover: #ffffff; --key-ink: #151514; --key-edge: none;
+    --knob: #8f8e89; --knob-on: #151514;
+    --edge: inset 0 0 0 1px rgba(238, 237, 235, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    --pop-edge: 0 0 0 1px rgba(238, 237, 235, 0.16);
     color-scheme: dark;
   }
 }
+:root[data-theme="dark"] {
+  --page: #151514; --side: #101010; --card: #1a1a19; --on: #242423; --pop: #242423;
+  --ink: #eeedeb; --ink-2: #b0afab; --ink-3: #8f8e89;
+  --line: rgba(238, 237, 235, 0.08); --line-2: rgba(238, 237, 235, 0.16);
+  --hover: rgba(238, 237, 235, 0.06); --field: rgba(238, 237, 235, 0.07);
+  --accent: #f2994a; --neg: #f07a7a; --pos: #4cc38a;
+  --key: #eeedeb; --key-hover: #ffffff; --key-ink: #151514; --key-edge: none;
+  --knob: #8f8e89; --knob-on: #151514;
+  --edge: inset 0 0 0 1px rgba(238, 237, 235, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --pop-edge: 0 0 0 1px rgba(238, 237, 235, 0.16);
+  color-scheme: dark;
+}
+/* a finger needs a taller row than a pointer does, and a narrow screen gives a row two lines */
+@media (pointer: coarse), (max-width: 860px) {
+  :root { --row: 44px; }
+}
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
-body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--font-body); }
-button, input, select { font: inherit; color: inherit; }
-button { cursor: pointer; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body { background: var(--page); color: var(--ink); font: 400 14px/20px var(--font-ui); }
+h1, h2, h3, p, ol { margin: 0; font-weight: 400; }
+button, input, select { margin: 0; font: inherit; color: inherit; }
+button, summary, select, label { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.defs { position: absolute; }
+/* every drawing on the page: one size, one line weight, the colour of the text around it */
+.i { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round;
+     stroke-linejoin: round; }
+kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 4px;
+      background: var(--field); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-2);
+      font: 400 12px/16px var(--font-mono); }
+/* where a sound lives: the archive it came out of, then the folder inside that archive */
+.cat { color: var(--ink-3); }
+.cat::after { content: "\203a"; margin-left: 8px; }
+.cat:last-child::after { content: none; }
+.own { overflow: hidden; text-overflow: ellipsis; }
 
-.app { height: 100%; display: grid; grid-template-columns: 270px minmax(0, 1fr);
-       grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top top" "rail work" "deck deck"; }
+.app { height: 100%; display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
+       grid-template-areas: "side work" "deck deck"; }
 
-/* header */
-.top { grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 14px 20px;
-       border-bottom: 1px solid var(--line); }
-.brand { flex: 1 1 320px; min-width: 0; }
-.brand h1 { margin: 0; font: 600 21px/1.2 var(--font-display); letter-spacing: -0.01em; }
-.brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
-.find { flex: 1 1 280px; max-width: 460px; }
-.find input { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+/* the library */
+.side { grid-area: side; display: flex; flex-direction: column; min-height: 0; background: var(--side);
+        border-right: 1px solid var(--line); }
+.brand { padding: 24px 24px 0; }
+.brand h1 { font: 500 16px/20px var(--font-ui); }
+.brand h1 span { display: block; color: var(--ink-2); }
+.brand p { margin-top: 8px; color: var(--ink-3); font-size: 12px; line-height: 16px; }
+.brand p + p { margin-top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tally { padding: 20px 24px; }
+.tally-fig { display: flex; align-items: baseline; gap: 8px; color: var(--ink-2); font-size: 13px; white-space: nowrap; }
+.tally-fig b { color: var(--ink); font: 500 28px/32px var(--font-ui); font-variant-numeric: tabular-nums; }
+.meter { height: 4px; margin-top: 12px; overflow: hidden; border-radius: 2px; background: var(--line-2); }
+.meter i { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); }
+.rail { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 8px 16px 24px; border-top: 1px solid var(--line);
+        scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+/* each part of the library folds away; folded, its heading shows how many sounds are inside */
+.rail details { margin-top: 20px; }
+.rail summary { display: flex; align-items: center; gap: 4px; height: 24px; margin-bottom: 2px; padding: 0 8px; border-radius: 8px;
+                color: var(--ink-3); font-size: 12px; line-height: 16px; list-style: none; user-select: none; }
+.rail summary::-webkit-details-marker { display: none; }
+.rail summary:hover { color: var(--ink); }
+.rail summary .i { color: inherit; transform: rotate(-90deg); }
+.rail details[open] > summary .i { transform: none; }
+.rail summary .n { margin-left: auto; }
+.rail details[open] > summary .n { display: none; }
+.rail button { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; margin-top: 2px; padding: 0 8px;
+               border: 0; border-radius: 8px; background: none; color: var(--ink-2); text-align: left; }
+.rail button:hover { background: var(--hover); color: var(--ink); }
+.rail button[aria-current="true"] { background: var(--on); box-shadow: var(--edge); color: var(--ink); }
+/* archive names differ mostly at the end, so a name too long for the rail gives way in the middle:
+   the first part shortens and the last part stays whole */
+.rail .lbl { display: flex; flex: 1 1 auto; min-width: 0; white-space: pre; }
+.rail .lbl span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rail .lbl span + span { flex: none; }
+.rail .n { color: var(--ink-3); font: 400 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; }
+.rail .i { color: var(--ink-3); }
+/* how much of an archive has been played: an empty ring, a wedge, a full disc */
+.pie { flex: none; width: 10px; height: 10px; margin: 0 3px; border-radius: 50%; color: var(--ink-3);
+       box-shadow: inset 0 0 0 1.5px currentColor;
+       background: conic-gradient(currentColor calc(var(--p, 0) * 1%), transparent 0); }
 
-/* library rail */
-.rail { grid-area: rail; overflow-y: auto; padding: 12px 10px 20px; border-right: 1px solid var(--line); }
-.rail button { display: flex; width: 100%; align-items: baseline; gap: 8px; padding: 5px 8px; border: 0; border-radius: 6px;
-               background: none; text-align: left; }
-.rail button span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rail button:hover { background: var(--accent-soft); }
-.rail button[aria-current="true"] { background: var(--accent); color: var(--accent-ink); }
-.rail .n { margin-left: auto; font: 12px var(--font-mono); font-variant-numeric: tabular-nums; opacity: 0.75; }
-.rail details { margin-top: 14px; }
-.rail summary { display: flex; align-items: baseline; gap: 8px; padding: 4px 8px; border-radius: 6px; cursor: pointer;
-                font: 600 11px/1.3 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.rail summary:hover { background: var(--accent-soft); }
-.rail details button { padding-left: 16px; font-size: 14px; }
-
-/* working area */
+/* the working area */
 .work { grid-area: work; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 20px;
-       border-bottom: 1px solid var(--line); }
-.bar h2 { margin: 0; font: 600 16px/1.3 var(--font-display); overflow-wrap: anywhere; }
-.bar .count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.bar .gap { flex: 1 1 0; }
-.bar label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
-.bar select { max-width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
-              font-size: 13px; }
-#place { display: none; }
-#folder[hidden] { display: none; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 56px;
+       padding: 12px max(24px, calc(100% - 1336px)) 12px 24px; border-bottom: 1px solid var(--line); }
+.find { position: relative; display: flex; flex: 1 1 160px; align-items: center; max-width: 400px; }
+.find .i { position: absolute; left: 8px; color: var(--ink-3); pointer-events: none; }
+.find input { width: 100%; height: 32px; padding: 0 8px 0 32px; border: 0; border-radius: 8px; background: var(--field);
+              outline-offset: 0; }
+.find input::placeholder { color: var(--ink-3); opacity: 1; }
+.find kbd { position: absolute; right: 6px; pointer-events: none; }
+.find input:focus ~ kbd, .find input:not(:placeholder-shown) ~ kbd { display: none; }
+.gap { flex: 1 1 0; }
+/* a filter that is on is unmistakable: the list is shorter because of it */
+.chip { position: relative; display: inline-flex; }
+.chip span { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px;
+             box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-2); white-space: nowrap; }
+.chip:hover span { background: var(--hover); color: var(--ink); }
+.chip input:checked + span { background: var(--ink); box-shadow: none; color: var(--page); }
+.chip input:focus-visible + span { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.pick { position: relative; display: inline-flex; align-items: center; height: 32px; border-radius: 8px;
+        box-shadow: inset 0 0 0 1px var(--line-2); }
+.pick:hover { background: var(--hover); }
+.pick:focus-within { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.pick > span { padding-left: 12px; color: var(--ink-3); pointer-events: none; }
+.pick select { max-width: 100%; height: 32px; padding: 0 32px 0 8px; border: 0; border-radius: 8px; outline: 0;
+               background: none; text-overflow: ellipsis; -webkit-appearance: none; appearance: none; }
+.pick .vh + select { padding-left: 12px; }
+.pick option { background: var(--pop); color: var(--ink); }
+.pick .i { position: absolute; right: 8px; color: var(--ink-3); pointer-events: none; }
+/* the library as a menu, for a screen too narrow for the side panel; and the folders of one archive */
+.place { display: none; }
+.sub { flex: 0 1 200px; min-width: 0; }
+.sub select { width: 100%; }
 .tools { position: relative; }
-.tools summary { list-style: none; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
-                 font-size: 13px; cursor: pointer; }
+.tools summary { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px 0 12px; border-radius: 8px;
+                 box-shadow: inset 0 0 0 1px var(--line-2); list-style: none; user-select: none; }
 .tools summary::-webkit-details-marker { display: none; }
-.tools .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; display: grid; gap: 2px; width: 290px; padding: 6px;
-               border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
-.tools .menu button { padding: 7px 9px; border: 0; border-radius: 6px; background: none; text-align: left; }
-.tools .menu button:hover { background: var(--accent-soft); }
-.tools .menu small { display: block; color: var(--muted); font-size: 12px; }
+.tools summary:hover, .tools[open] summary { background: var(--hover); }
+.tools summary .i { color: var(--ink-3); }
+.menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 5; width: 296px; max-height: calc(100vh - 160px);
+        padding: 4px; overflow-y: auto; border-radius: 12px; background: var(--pop); box-shadow: var(--pop-edge);
+        scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.menu button { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: none;
+               text-align: left; }
+.menu button:hover { background: var(--hover); }
+.menu small { display: block; color: var(--ink-3); font-size: 12px; line-height: 16px; }
+.menu hr { height: 1px; margin: 4px 0; border: 0; background: var(--line); }
+.keysheet { margin-top: 4px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.keysheet h3 { margin: 4px 0; color: var(--ink-3); font-size: 12px; line-height: 16px; }
+.keysheet div { display: flex; align-items: center; justify-content: space-between; height: 28px; color: var(--ink-2);
+                font-size: 13px; }
+.keysheet div span:last-child { display: inline-flex; gap: 4px; }
+.menu p { padding: 4px 12px 8px; color: var(--ink-3); font-size: 12px; line-height: 16px; }
 
-.notice { margin: 10px 20px 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--accent);
-          border-radius: 6px; background: var(--surface); font-size: 13.5px; }
-.notice.bad { border-left-color: var(--warn); }
-.notice ul { margin: 6px 0 0; padding-left: 18px; max-height: 160px; overflow-y: auto; font: 12px var(--font-mono); }
-.notice button { margin-left: 10px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 5px; background: none; font-size: 12px; }
+.notice { display: flex; align-items: flex-start; gap: 16px; margin: 16px max(24px, calc(100% - 1336px)) 0 24px;
+          padding: 8px 8px 8px 16px; border-radius: 16px; background: var(--on); box-shadow: var(--edge); font-size: 13px; }
+.notice .msg { flex: 1 1 auto; min-width: 0; padding: 4px 0; }
+.notice p { position: relative; padding-left: 16px; }
+.notice p::before { content: ""; position: absolute; left: 0; top: 6px; width: 8px; height: 8px; border-radius: 50%;
+                    background: var(--ink-3); }
+.notice.bad p::before { background: var(--neg); }
+.notice.ok p::before { background: var(--pos); }
+.notice ul { max-height: 160px; margin: 8px 0 0; padding: 0 0 0 16px; overflow-y: auto; list-style: none; color: var(--ink-2);
+             font: 400 12px/20px var(--font-mono); overflow-wrap: anywhere;
+             scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.notice button { flex: none; height: 28px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); }
+.notice button:hover { background: var(--hover); color: var(--ink); }
 
-/* the list: every line is the same height, and only the visible ones exist */
-.list { flex: 1 1 0; min-height: 0; overflow-y: auto; position: relative; }
-.pad { position: relative; margin: 6px 12px 24px; }
-.grp, .row { position: absolute; left: 0; right: 0; height: var(--row); }
-.grp { display: flex; align-items: flex-end; gap: 10px; padding: 0 8px 5px; white-space: nowrap; overflow: hidden; }
-.grp b { font: 600 14px/1.3 var(--font-display); overflow: hidden; text-overflow: ellipsis; }
-.grp span { color: var(--muted); font: 12px var(--font-mono); }
-.row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto 30px; align-items: center; gap: 10px;
-       padding: 0 8px; border-radius: 7px; }
-.row:hover { background: var(--surface); }
-.row.cur { background: var(--accent-soft); }
-.row .go { width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface);
-           display: grid; place-items: center; padding: 0; }
-.row .go::before { content: ""; border-style: solid; border-width: 5px 0 5px 9px;
-                   border-color: transparent transparent transparent var(--ink); margin-left: 2px; }
-.row.playing .go { background: var(--accent); border-color: var(--accent); }
-.row.playing .go::before { width: 3px; height: 10px; margin: 0; border-width: 0 3px; border-style: solid;
-                           border-color: transparent var(--accent-ink); }
-.row .what { min-width: 0; height: 100%; border: 0; background: none; padding: 0; text-align: left; white-space: nowrap;
-             overflow: hidden; text-overflow: ellipsis; }
-.row .leaf { font-weight: 600; }
-.row .ctx { color: var(--muted); font-size: 13px; margin-left: 8px; }
-.row.heard .leaf { font-weight: 400; }
-.row.heard .leaf::after { content: " \2713"; color: var(--muted); font-size: 12px; }
-.row.broken .leaf { color: var(--warn); }
-.row .fmt { color: var(--muted); font: 11px var(--font-mono); text-transform: uppercase; }
-.row .dur { min-width: 52px; text-align: right; color: var(--muted); font: 12.5px var(--font-mono);
-            font-variant-numeric: tabular-nums; white-space: nowrap; }
-.row .star { width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 17px;
-             line-height: 1; padding: 0; }
-.row .star[aria-pressed="true"] { color: var(--star); }
-.empty { margin: 40px 20px; color: var(--muted); }
+.scroll { position: relative; flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 0 max(24px, calc(100% - 1336px)) 48px 24px;
+          scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.head { padding: 32px 8px 8px; }
+.head h2 { font: 500 28px/32px var(--font-ui); overflow-wrap: anywhere; }
+.count { margin-top: 8px; color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* Only the rows on screen are built, so each one is put where the script works out it belongs: a sound
+   takes its row and the 4px above it, a folder heading its 20px and the 24px above it (16px for the first).
+   Names start on one line, 112px in; the mark and the length sit in the margin before it. */
+.list { position: relative; padding: 0; list-style: none; }
+.grp, .row { position: absolute; left: 0; right: 0; }
+.grp { display: flex; align-items: baseline; gap: 8px; height: 20px; margin-top: 24px; padding: 0 8px 0 112px;
+       overflow: hidden; white-space: nowrap; }
+.grp.first { margin-top: 16px; }
+.grp .own, .grp .cat:only-child { color: var(--ink); font-weight: 500; }
+.row { display: grid; grid-template-columns: 24px 56px minmax(0, 1fr) auto 32px; align-items: center; column-gap: 12px;
+       height: var(--row); margin-top: 4px; padding: 0 8px; border-radius: 8px; }
+.row:hover { background: var(--hover); }
+.row.cur { background: var(--on); box-shadow: var(--edge); }
+.go { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: none;
+      color: var(--ink-3); }
+.go .i { display: none; color: var(--ink); fill: currentColor; }
+/* the cue mark: a ring until the sound has been played, then a disc; amber on the sound in the deck */
+.mark { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; }
+.row.heard .mark { background: currentColor; }
+.row.cur .mark { background: none; color: var(--accent); }
+.row.playing .mark { background: currentColor; }
+.go:focus-visible .mark { display: none; }
+.go:focus-visible .i { display: block; }
+.dur { color: var(--ink-3); font: 400 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; text-align: right;
+       white-space: nowrap; }
+.what { display: block; min-width: 0; width: 100%; height: var(--row); padding: 0; border: 0; border-radius: 4px; background: none;
+        overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.row.heard .leaf { color: var(--ink-2); }
+.row.cur .leaf { color: var(--ink); }
+.row.broken .leaf { color: var(--neg); }
+/* the played mark is something you see; these words say the same to a screen reader */
+.said { display: none; }
+.row.heard .said { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+                   white-space: nowrap; }
+.ctx { margin-left: 12px; color: var(--ink-2); font-size: 13px; }
+.ctx > * + * { margin-left: 8px; }
+.fmt { color: var(--ink-3); font: 400 12px/16px var(--font-mono); white-space: nowrap; }
+.star { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px;
+        background: none; color: var(--ink-3); }
+.star:hover:enabled { color: var(--ink); }
+.star[aria-pressed="true"], .star[aria-pressed="true"]:hover:enabled { color: var(--accent); }
+.star[aria-pressed="true"] .i { fill: currentColor; }
+.star:disabled { opacity: 0.4; }
+.row .star { border-radius: 4px; }
+@media (hover: hover) {
+  .row:hover .go .mark { display: none; }
+  .row:hover .go .i { display: block; }
+  .row .star[aria-pressed="false"] { opacity: 0; }
+  .row:hover .star, .row.cur .star, .row .star:focus-visible { opacity: 1; }
+}
+.empty { padding: 48px 8px 0 112px; color: var(--ink-2); font-size: 13px; }
+.empty b { display: block; margin-bottom: 4px; color: var(--ink); font-size: 14px; font-weight: 500; }
 
-/* transport */
-.deck { grid-area: deck; display: grid; grid-template-columns: auto minmax(0, 1.1fr) minmax(0, 1.4fr) auto; align-items: center;
-        gap: 10px 18px; padding: 10px 20px; border-top: 1px solid var(--line); background: var(--surface); }
-.keys { display: flex; align-items: center; gap: 6px; }
-.keys button { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); padding: 0;
-               font: 14px var(--font-mono); }
-.keys #playBtn { width: 44px; height: 44px; background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
-                 font-size: 16px; }
+/* the transport: the seam above it is a timeline ruled in the seconds of the sound that is loaded */
+.deck { grid-area: deck; position: relative; z-index: 2; background: var(--card); }
+.tl { position: relative; height: 24px; margin: 0 24px; }
+.tl::before { content: ""; position: absolute; left: -24px; right: -24px; top: 0; height: 1px; background: var(--line-2); }
+.ruler { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.t { position: absolute; top: 0; width: 1px; height: 4px; background: var(--line-2); }
+.t.big { height: 8px; background: var(--ink-3); }
+.t b { position: absolute; left: 4px; top: 8px; color: var(--ink-3); font: 400 12px/16px var(--font-mono);
+       font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tl-fill { position: absolute; left: 0; top: -1px; width: 100%; height: 2px; background: var(--accent);
+           transform-origin: 0 50%; transform: scaleX(0); pointer-events: none; }
+.tl-head { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent);
+           pointer-events: none; }
+.tl input { position: absolute; left: 0; top: -8px; width: 100%; height: 32px; opacity: 0; background: transparent;
+            -webkit-appearance: none; appearance: none; }
+.tl input:disabled { cursor: default; }
+.tl input::-webkit-slider-thumb { width: 1px; height: 32px; -webkit-appearance: none; appearance: none; }
+.tl input::-moz-range-thumb { width: 1px; height: 32px; border: 0; }
+.tl input:focus-visible + .tl-head { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink-2); }
+.deck:not(.loaded) .tl-fill, .deck:not(.loaded) .tl-head { display: none; }
+.deck-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 24px;
+            padding: 8px 24px 16px; }
+.keys { display: flex; align-items: center; gap: 4px; }
+.keys button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px;
+               background: none; color: var(--ink-2); }
+.keys button:hover { background: var(--hover); color: var(--ink); }
+.keys .i { fill: currentColor; }
+.keys #playBtn { width: 40px; height: 40px; background: var(--key); box-shadow: var(--key-edge); color: var(--key-ink); }
+.keys #playBtn:hover { background: var(--key-hover); color: var(--key-ink); }
 .now { min-width: 0; }
-.now b { display: block; overflow-wrap: anywhere; }
-.now span { display: block; color: var(--muted); font: 12px var(--font-mono); overflow-wrap: anywhere; }
-.seek { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
-        font: 12.5px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); }
-.seek input, .opts input[type="range"] { width: 100%; accent-color: var(--accent); }
-.opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; }
-.opts label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.opts input[type="range"] { width: 90px; }
-.opts .tool { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-size: 12.5px; }
+.now-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+.now-line b { flex: 0 1 auto; min-width: 0; overflow: hidden; font: 500 16px/24px var(--font-ui); text-overflow: ellipsis; }
+.deck:not(.loaded) .now-line b { color: var(--ink-2); font-weight: 400; }
+.now-path { margin-top: 4px; overflow: hidden; color: var(--ink-3); font: 400 12px/16px var(--font-mono);
+            text-overflow: ellipsis; white-space: nowrap; }
+.deck:not(.loaded) .now-path { height: 20px; font: 400 13px/20px var(--font-ui); }
+.time { display: flex; align-items: baseline; gap: 8px; font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+        white-space: nowrap; }
+#tNow { font-size: 20px; line-height: 24px; }
+#tAll { color: var(--ink-3); font-size: 12px; line-height: 16px; }
+#tAll::before { content: "/ "; }
+.deck:not(.loaded) #tNow { color: var(--ink-3); }
+.opts { display: flex; align-items: center; gap: 16px; }
+.switch { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13px; white-space: nowrap; }
+.switch:hover { color: var(--ink); }
+.switch i { position: relative; flex: none; width: 28px; height: 16px; border-radius: 8px; background: var(--line-2); }
+.switch i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%;
+                   background: var(--knob); }
+.switch input:checked + i { background: var(--ink); }
+.switch input:checked + i::after { background: var(--knob-on); transform: translateX(12px); }
+.switch input:focus-visible + i { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.vol { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-3); }
+.vol input { width: 88px; height: 16px; background: transparent; -webkit-appearance: none; appearance: none; }
+.vol input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
+     background: linear-gradient(to right, var(--ink-2) var(--v, 100%), var(--line-2) var(--v, 100%)); }
+.vol input::-webkit-slider-thumb { width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--ink);
+     -webkit-appearance: none; appearance: none; }
+.vol input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line-2); }
+.vol input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--ink-2); }
+.vol input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--ink); }
+.tool { height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: none;
+        box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-2); font-size: 13px; white-space: nowrap; }
+.tool:hover:enabled { background: var(--hover); color: var(--ink); }
+.tool:disabled { opacity: 0.4; }
 
+@media (max-width: 1180px) {
+  .deck-row { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 12px; }
+  .opts { grid-column: 1 / -1; flex-wrap: wrap; }
+}
+/* where the bar would no longer hold everything on one line, the search takes the first line, sharing it
+   with the folder menu when there is one, and the filters take the second */
+@media (max-width: 1160px) {
+  .bar.split .find { flex-basis: calc(100% - 208px); max-width: none; }
+}
+@media (max-width: 960px) {
+  .find { flex-basis: 100%; max-width: none; }
+}
 @media (max-width: 860px) {
-  .app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "work" "deck"; }
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+         grid-template-areas: "side" "work" "deck"; }
+  .side { border-right: 0; border-bottom: 1px solid var(--line); }
   .rail { display: none; }
-  #place { display: block; }
-  .deck { grid-template-columns: auto minmax(0, 1fr); }
-  .seek, .opts { grid-column: 1 / -1; }
-  .row .ctx, .row .fmt { display: none; }
+  .brand { padding: 16px 16px 0; }
+  .brand h1 span { display: inline; }
+  .brand p { margin-top: 4px; }
+  .brand p + p { margin-top: 0; }
+  .tally { padding: 12px 16px 16px; }
+  .tally-fig b { font-size: 20px; line-height: 24px; }
+  .meter { margin-top: 8px; }
+  /* the bar in three lines: search and tools, then where in the library, then the filters */
+  .bar { position: relative; padding: 12px 16px; }
+  .find, .bar.split .find { flex: 1 1 calc(100% - 104px); }
+  .tools { order: 1; position: static; }
+  .place { order: 2; display: inline-flex; flex: 1 1 100%; min-width: 0; }
+  .sub { order: 3; }
+  .bar.split .place, .sub { flex: 1 1 calc(50% - 4px); }
+  .place select { width: 100%; }
+  .gap { display: none; }
+  .chip { order: 4; }
+  .sort { order: 5; flex: 1 1 96px; min-width: 0; max-width: 240px; }
+  .sort > span { display: none; }
+  .sort select { width: 100%; padding-left: 12px; }
+  /* on a narrow screen the menu spans the bar, under the line its button is on */
+  .menu { left: 16px; right: 16px; top: 52px; width: auto; }
+  .notice { margin: 12px 16px 0; }
+  .scroll { padding: 0 8px 32px; }
+  .head { padding-top: 24px; }
+  .row { grid-template-columns: 24px 56px minmax(0, 1fr) 32px; }
+  .fmt { display: none; }
+  /* a row has room for two lines here: the name, and under it where the sound lives */
+  .what { display: flex; flex-direction: column; justify-content: center; }
+  .leaf, .ctx { overflow: hidden; text-overflow: ellipsis; }
+  .ctx { margin-left: 0; font-size: 12px; line-height: 16px; }
+  .tl { margin: 0 16px; }
+  .tl::before { left: -16px; right: -16px; }
+  /* the transport in three lines: the keys and the name, the counter with star and copy, then the switches */
+  .deck-row { display: flex; flex-wrap: wrap; gap: 12px 16px; padding: 8px 16px 12px; }
+  .now { flex: 1 1 calc(100% - 128px); }
+  .opts { display: contents; }
+  .time { order: 1; flex: 1 1 auto; }
+  #nowStar { order: 2; }
+  #copyPath { order: 3; }
+  .switch, .vol { order: 4; }
+}
+@media (pointer: coarse) {
+  .rail button { height: 40px; }
+  .switch { min-height: 32px; }
+  .vol input { height: 32px; }
+}
+/* a finger has no use for key hints, and cannot hover to find a star */
+@media (hover: none) {
+  .find kbd, .keyed, .keysheet { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .row, .rail button { transition: background-color 0.12s; }
+  .row, .rail button, .rail summary, .menu button, .notice button, .tools summary, .pick, .star, .switch {
+    transition: background-color 140ms var(--ease), color 140ms var(--ease), opacity 140ms var(--ease); }
+  .rail summary .i { transition: transform 160ms var(--ease); }
+  .chip span, .tool, .keys button {
+    transition: background-color 140ms var(--ease), color 140ms var(--ease), transform 140ms var(--ease); }
+  .chip:active span, .tool:active:enabled, .keys button:active { transform: scale(0.97); }
+  .switch i, .switch i::after { transition: background-color 160ms var(--ease), transform 160ms var(--ease); }
+  .meter i { transition: transform 400ms var(--ease); }
+  .tools[open] .menu { animation: drop 180ms var(--ease); }
 }
+@keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
 </style>
 </head>
 <body>
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 6v12l9.5-6z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6.5v11M15.5 6.5v11" stroke-width="3"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M17.5 6.5v11l-8-5.5z" fill="currentColor"/><path d="M7 6.5v11"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M6.5 6.5v11l8-5.5z" fill="currentColor"/><path d="M17 6.5v11"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.7l2.29 6.04 6.46.32-5.04 4.05 1.7 6.23L12 16.8l-5.41 3.54 1.7-6.23-5.04-4.05 6.46-.32z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l4.5 4.5"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7.5 10l4.5 4.5 4.5-4.5"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4.5 9.5h3.2L12 6v12l-4.3-3.5H4.5z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.8a7.4 7.4 0 0 1 0 10.4"/></symbol>
+</svg>
 <div class="app">
-  <header class="top">
-    <div class="brand">
-      <h1>Wizard101 sound library</h1>
+  <aside class="side">
+    <header class="brand">
+      <h1>Wizard101 <span>sound library</span></h1>
       <p id="summary"></p>
+      <p id="build" hidden></p>
+    </header>
+    <div class="tally">
+      <p class="tally-fig"><b id="heardN">0</b><span id="heardOf"></span></p>
+      <div class="meter" id="meter" role="progressbar" aria-label="Sounds played" aria-valuemin="0" aria-valuemax="0"
+           aria-valuenow="0"><i id="heardBar"></i></div>
     </div>
-    <div class="find">
-      <label class="vh" for="q">Search the sounds</label>
-      <input id="q" type="search" placeholder="Search by name, folder or archive" autocomplete="off" spellcheck="false">
-    </div>
-  </header>
-
-  <nav class="rail" id="rail" aria-label="Library"></nav>
+    <nav class="rail" id="rail" aria-label="Library"></nav>
+  </aside>
 
   <main class="work">
-    <div class="bar">
-      <h2 id="where">Music and sound effects</h2>
-      <span class="count" id="count"></span>
-      <label class="vh" for="place">Part of the library</label>
-      <select id="place"></select>
-      <label class="vh" for="folder">Folder</label>
-      <select id="folder" hidden></select>
+    <div class="bar" id="bar">
+      <div class="find">
+        <svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
+        <label class="vh" for="q">Search the sounds</label>
+        <input id="q" type="search" placeholder="Search" title="Search by name, folder or archive" autocomplete="off"
+               spellcheck="false">
+        <kbd aria-hidden="true">/</kbd>
+      </div>
+      <label class="pick place"><span class="vh">Part of the library</span><select id="place"></select>
+        <svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></label>
+      <label class="pick sub" id="folderPick" hidden><span class="vh">Folder</span><select id="folder"></select>
+        <svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></label>
       <span class="gap"></span>
-      <label for="onlyStar"><input type="checkbox" id="onlyStar"> Starred only</label>
-      <label for="onlyNew"><input type="checkbox" id="onlyNew"> Not played yet</label>
-      <label for="sort">Sort
+      <label class="chip"><input type="checkbox" class="vh" id="onlyNew"><span>Not played</span></label>
+      <label class="chip"><input type="checkbox" class="vh" id="onlyStar"><span>Starred</span></label>
+      <label class="pick sort"><span>Sort</span>
         <select id="sort">
           <option value="folder">Folder order</option>
           <option value="name">Name</option>
           <option value="long">Longest first</option>
           <option value="short">Shortest first</option>
         </select>
-      </label>
+        <svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></label>
       <details class="tools" id="tools">
-        <summary>Tools</summary>
+        <summary>Tools<svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
         <div class="menu">
-          <button type="button" id="checkBtn">Check that these files are here<small>Checks the list shown now. Use after copying the folder to another computer</small></button>
-          <button type="button" id="saveMarks">Save my stars to a file<small>To carry them to another computer or browser</small></button>
-          <button type="button" id="loadMarks">Load stars from a file</button>
+          <button type="button" id="checkBtn">Check that these files are here<small>The sounds shown now, after copying the folder</small></button>
+          <button type="button" id="saveMarks">Save my stars to a file<small>Stars and played marks, for another computer or browser</small></button>
+          <button type="button" id="loadMarks">Load stars from a file<small>Adds them to the stars already here</small></button>
           <button type="button" id="csvBtn">Export this list as a spreadsheet<small>The sounds shown now, as CSV</small></button>
-          <button type="button" id="clearHeard">Forget what I have played</button>
+          <hr>
+          <button type="button" id="clearHeard">Forget what I have played<small>Clears every played mark and keeps your stars</small></button>
+          <div class="keysheet">
+            <h3>Keyboard</h3>
+            <div><span>Play or pause</span><span><kbd>Space</kbd></span></div>
+            <div><span>Next, previous</span><span><kbd>&#8595;</kbd><kbd>&#8593;</kbd></span></div>
+            <div><span>Skip 5 seconds</span><span><kbd>&#8594;</kbd><kbd>&#8592;</kbd></span></div>
+            <div><span>Star what is playing</span><span><kbd>S</kbd></span></div>
+            <div><span>Search, clear the search</span><span><kbd>/</kbd><kbd>Esc</kbd></span></div>
+          </div>
+          <hr>
+          <p>Works offline. Keep this page inside the audio folder, beside the archive folders.</p>
         </div>
       </details>
     </div>
-    <div class="notice" id="notice" hidden></div>
-    <div class="list" id="list" tabindex="-1">
-      <div class="pad" id="pad" role="list"></div>
+    <div class="notice" id="notice" aria-live="polite" hidden></div>
+    <div class="scroll" id="scroll">
+      <header class="head">
+        <h2 id="where">Music and sound effects</h2>
+        <p class="count" id="count"></p>
+      </header>
+      <ol class="list" id="list"></ol>
     </div>
   </main>
 
-  <footer class="deck">
-    <div class="keys">
-      <button type="button" id="prevBtn" aria-label="Previous sound" title="Previous (Up arrow)">&#9650;</button>
-      <button type="button" id="playBtn" aria-label="Play" title="Play or pause (Space)">&#9654;</button>
-      <button type="button" id="nextBtn" aria-label="Next sound" title="Next (Down arrow)">&#9660;</button>
-    </div>
-    <div class="now">
-      <b id="nowName">Nothing playing</b>
-      <span id="nowPath">Pick a sound, or press Space to start from the top of the list.</span>
-    </div>
-    <div class="seek">
-      <span id="tNow">0:00</span>
+  <footer class="deck" id="deck">
+    <div class="tl">
+      <div class="ruler" id="ruler" aria-hidden="true"></div>
+      <i class="tl-fill" id="tlFill"></i>
       <label class="vh" for="seek">Position</label>
-      <input id="seek" type="range" min="0" max="1000" value="0" step="1">
-      <span id="tAll">0:00</span>
+      <input id="seek" type="range" min="0" max="10000" value="0" step="1" disabled>
+      <i class="tl-head" id="tlHead"></i>
     </div>
-    <div class="opts">
-      <label for="auto"><input type="checkbox" id="auto" checked> Play next automatically</label>
-      <label for="loop"><input type="checkbox" id="loop"> Repeat</label>
-      <label for="vol">Volume <input id="vol" type="range" min="0" max="100" value="100"></label>
-      <button type="button" class="tool" id="copyPath" title="Copy the file's path inside this folder">Copy path</button>
+    <div class="deck-row">
+      <div class="keys">
+        <button type="button" id="prevBtn" aria-label="Previous sound" title="Previous (Up arrow)"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-prev"/></svg></button>
+        <button type="button" id="playBtn" aria-label="Play" title="Play or pause (Space)"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-play"/></svg></button>
+        <button type="button" id="nextBtn" aria-label="Next sound" title="Next (Down arrow)"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-next"/></svg></button>
+      </div>
+      <div class="now">
+        <div class="now-line"><b id="nowName">Nothing playing</b></div>
+        <div class="now-path" id="nowPath">Pick a sound<span class="keyed">, or press <kbd>Space</kbd> to start at the top of the list</span></div>
+      </div>
+      <div class="time"><span id="tNow">0:00.00</span><span id="tAll" title="As this browser reads the file. The list shows the length worked out when the sounds were extracted, which for an MP3 file can differ by a few hundredths of a second">0:00.00</span></div>
+      <div class="opts">
+        <button type="button" class="star" id="nowStar" aria-label="Star" aria-pressed="false" title="Star this sound (S)" disabled><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg></button>
+        <label class="switch" title="Play the next sound when this one ends"><input type="checkbox" class="vh" id="auto" checked><i></i>Autoplay</label>
+        <label class="switch" title="Play this sound again when it ends"><input type="checkbox" class="vh" id="loop"><i></i>Repeat</label>
+        <label class="vol" title="Volume"><span class="vh">Volume</span><svg class="i" aria-hidden="true" focusable="false"><use href="#i-volume"/></svg><input id="vol" type="range" min="0" max="100" value="100"></label>
+        <button type="button" class="tool" id="copyPath" title="Copy the file's path inside this folder" disabled>Copy path</button>
+      </div>
     </div>
   </footer>
 </div>
@@ -244,11 +531,24 @@ button { cursor: pointer; }
   'use strict';
   var DATA = JSON.parse(document.getElementById('data').textContent);
   var KEY = 'wizaudio-sound-library.v1';
-  var ROW = 36;        // px; must match --row in the stylesheet
-  var EXTRA = 12;      // lines built above and below what is on screen
-  var PROBES = 4;      // files checked at the same time by the file check
+  var EXTRA = 12;      // rows built above and below what is on screen
+  var PROBES = 4;      // files opened at the same time by the file check
+  var GAP = 4, HEAD = 44, HEAD_FIRST = 36;     // the space a row and a folder heading take: see .row and .grp
   function $(id) { return document.getElementById(id); }
-  var au = $('au'), listEl = $('list'), padEl = $('pad');
+  var au = $('au'), listEl = $('list'), scrollEl = $('scroll');
+
+  // ---- small builders --------------------------------------------------------
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text !== undefined) { e.textContent = text; }
+    return e;
+  }
+  function icon(name) {       // one of the drawings defined at the top of the page; name is never user data
+    var box = document.createElement('span');
+    box.innerHTML = '<svg class="i" aria-hidden="true" focusable="false"><use href="#i-' + name + '"></use></svg>';
+    return box.firstChild;
+  }
 
   // ---- the library ---------------------------------------------------------
   var CAT_NAME = { music: 'Music', sfx: 'Sound effects', dialogue: 'Voice-over' };
@@ -260,8 +560,19 @@ button { cursor: pointer; }
     return { i: i, f: dir + '/' + file, dir: dir, arc: cut === -1 ? dir : dir.slice(0, cut),
              sub: cut === -1 ? '' : dir.slice(cut + 1), leaf: dot > 0 ? file.slice(0, dot) : file,
              ext: dot > 0 ? file.slice(dot + 1).toLowerCase() : '', d: r[2], b: r[3], c: r[4],
-             hay: (dir + '/' + file).toLowerCase(), key: '' };
+             hay: (dir + '/' + file).toLowerCase(), key: '', pie: -1 };
   });
+  // On Windows a browser cannot open a file whose full path is longer than 259 characters. A page opened
+  // from a folder knows its own path, so it can tell which sounds that would stop.
+  var baseLen = (function () {
+    if (location.protocol !== 'file:') { return 0; }
+    var here;
+    try { here = decodeURIComponent(location.pathname); } catch (e) { return 0; }
+    // "/C:/a/b/Listen.html": the folder with the slash after it is as long as everything before the last slash
+    return /^\/[A-Za-z]:\//.test(here) ? here.lastIndexOf('/') : 0;
+  })();
+  function deep(it) { return baseLen > 0 && baseLen + it.f.length > 259; }
+  var DEEP_FIX = 'Move the whole folder somewhere with a shorter path, such as the top of a drive, and open Listen.html there.';
 
   // ---- what the listener has marked ----------------------------------------
   var marks = { stars: {}, heard: {} };
@@ -296,41 +607,64 @@ button { cursor: pointer; }
                                                  vol: prefs.vol, auto: prefs.auto }));
     } catch (e) {
       canStore = false;
-      note('This browser has stopped remembering stars and played marks for this page. Use Tools \u203a Save my stars to a file to keep them.', true);
+      note('This browser has stopped remembering stars and played marks for this page. Use Tools \u203a Save my stars to a file '
+           + 'to keep them.', true);
     }
   }
+  // with this many sounds the saved marks can be large, so they are written a moment after the last change
   function persist() { if (!saveTimer) { saveTimer = setTimeout(persistNow, 800); } }
   window.addEventListener('pagehide', function () { if (saveTimer) { clearTimeout(saveTimer); persistNow(); } });
 
   // ---- formatting ------------------------------------------------------------
-  function clock(sec) {
-    if (!isFinite(sec) || sec < 0) { sec = 0; }
-    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = Math.floor(sec % 60);
-    return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  function tc(ms) {            // every length on the page is written the same way: m:ss.cc
+    if (!isFinite(ms) || ms < 0) { ms = 0; }
+    var cs = Math.floor(ms / 10 + 0.0001);
+    var c = cs % 100, s = Math.floor(cs / 100) % 60, m = Math.floor(cs / 6000);
+    return m + ':' + (s < 10 ? '0' : '') + s + '.' + (c < 10 ? '0' : '') + c;
   }
-  function length(ms) {
-    if (!ms) { return ''; }
-    if (ms < 10000) { return (ms / 1000).toFixed(2) + ' s'; }
-    if (ms < 60000) { return (ms / 1000).toFixed(1) + ' s'; }
-    return clock(ms / 1000);
+  function clock(sec) {        // for the marks along the timeline, where whole seconds are enough
+    var whole = Math.round(sec), s = whole % 60;
+    return Math.floor(whole / 60) + ':' + (s < 10 ? '0' : '') + s;
   }
   function total(ms) {
+    if (ms < 59500) { return Math.max(1, Math.round(ms / 1000)) + ' s'; }
     var min = Math.round(ms / 60000);
-    return min >= 60 ? Math.floor(min / 60) + ' h ' + (min % 60) + ' min' : min + ' min';
+    return min >= 60 ? Math.floor(min / 60) + ' h' + (min % 60 ? ' ' + (min % 60) + ' min' : '') : min + ' min';
   }
   function count(n) { return n.toLocaleString('en-US'); }
   function plural(n, one, many) { return count(n) + ' ' + (n === 1 ? one : many); }
   function url(it) { return it.f.split('/').map(encodeURIComponent).join('/'); }
+  function spaced(path) { return path.replace(/\//g, ' / '); }
+  // most archives are called Something-WorldData; the page leaves that ending off wherever room is short
+  function brief(arc) { return arc.replace(/-WorldData$/, ''); }
+  // Where the part of a long rail name that always stays begins: the longest ending of up to 18 letters
+  // that starts at a - or _, or the last 12 letters where there is no such place.
+  function ending(label) {
+    if (label.length <= 22) { return label.length; }
+    for (var p = label.length - 18; p <= label.length - 6; p++) {
+      if (label.charAt(p) === '-' || label.charAt(p) === '_') { return p; }
+    }
+    return label.length - 12;
+  }
+  function where(it, withArc) {
+    // where a sound lives, in pieces: the archive (left out inside that archive's own list), then the folder
+    var bits = [];
+    if (withArc) { bits.push(el('span', 'cat', brief(it.arc))); }
+    if (it.sub) { bits.push(el('span', 'own', spaced(it.sub))); }
+    else if (!withArc) { bits.push(el('span', 'own', '(top of the archive)')); }
+    return bits;
+  }
 
   // ---- library rail ----------------------------------------------------------
   // kind: main (music and sound effects), all, star, cat (one category), arc (one archive of a category)
   var sel = { kind: 'main', cat: -1, arc: '', folder: null };
   var subsOf = {};   // "cat|archive" -> its folders, in order
+  var pies = [], catPie = [], mainPie = -1, allPie = -1;
   function selLabel() {
     if (sel.kind === 'star') { return 'Starred'; }
     if (sel.kind === 'all') { return 'Everything'; }
     if (sel.kind === 'cat') { return CATS[sel.cat]; }
-    if (sel.kind === 'arc') { return sel.arc + ' \u00b7 ' + CATS[sel.cat].toLowerCase(); }
+    if (sel.kind === 'arc') { return sel.arc; }
     return 'Music and sound effects';
   }
   function buildRail() {
@@ -341,41 +675,61 @@ button { cursor: pointer; }
       var k = it.c + '|' + it.arc, subs = subsOf[k] || (subsOf[k] = []);
       if (subs[subs.length - 1] !== it.sub && subs.indexOf(it.sub) === -1) { subs.push(it.sub); }
     });
-    var rail = $('rail'), pick = $('place');
+    var rail = $('rail'), pick = $('place'), arcPie = {};
     rail.textContent = '';
     pick.textContent = '';
-    function entry(parent, label, n, kind, cat, arc, indent) {
-      var b = document.createElement('button');
+    // Every entry is a button in the rail and a line in the menu that stands in for the rail on a narrow
+    // screen. label is what both show; full is the whole name where label is a shorter form of it.
+    function entry(parent, menu, label, n, kind, cat, arc, full) {
+      var b = el('button'), at = -1;
+      full = full || label;
       b.type = 'button';
       b.dataset.kind = kind; b.dataset.cat = cat; b.dataset.arc = arc;
-      var s = document.createElement('span'); s.textContent = label; s.title = label;
-      var c = document.createElement('span'); c.className = 'n'; c.textContent = count(n);
+      if (kind === 'star') {
+        b.appendChild(icon('star'));
+      } else {
+        var pie = el('i', 'pie');
+        b.appendChild(pie);
+        at = pies.length;
+        pies.push({ el: pie, btn: b, n: n, name: full, shown: -1 });
+      }
+      var lbl = el('span', 'lbl'), keep = kind === 'arc' ? ending(label) : label.length;
+      lbl.appendChild(el('span', '', label.slice(0, keep)));
+      if (keep < label.length) { lbl.appendChild(el('span', '', label.slice(keep))); }
+      b.appendChild(lbl);
+      var c = el('span', 'n', count(n));
       if (kind === 'star') { c.id = 'starCount'; }
-      b.appendChild(s); b.appendChild(c);
+      b.appendChild(c);
       parent.appendChild(b);
       var o = document.createElement('option');
       o.value = kind + '|' + cat + '|' + arc;
-      o.textContent = (indent ? '\u00a0\u00a0\u00a0' : '') + label + (kind === 'star' ? '' : ' (' + count(n) + ')');
-      pick.appendChild(o);
+      o.textContent = (kind === 'arc' ? label : full) + (kind === 'star' ? '' : ' (' + count(n) + ')');
+      menu.appendChild(o);
+      return at;
     }
     var voice = VOICE === -1 ? 0 : nCat[VOICE];
-    entry(rail, 'Music and sound effects', items.length - voice, 'main', -1, '', false);
-    entry(rail, 'Everything', items.length, 'all', -1, '', false);
-    entry(rail, 'Starred', Object.keys(marks.stars).length, 'star', -1, '', false);
+    mainPie = entry(rail, pick, 'Music and effects', items.length - voice, 'main', -1, '', 'Music and sound effects');
+    allPie = entry(rail, pick, 'Everything', items.length, 'all', -1, '');
+    entry(rail, pick, 'Starred', Object.keys(marks.stars).length, 'star', -1, '');
     CATS.forEach(function (label, c) {
+      catPie[c] = -1;
       if (!nCat[c]) { return; }
-      var box = document.createElement('details');
+      // each part of the library is a section that folds away, so a long one need not be scrolled past;
+      // voice-over is half of a full set, so it starts folded
+      var box = el('details'), sum = el('summary'), group = document.createElement('optgroup');
       box.open = c !== VOICE;
-      var sum = document.createElement('summary');
-      var s = document.createElement('span'); s.textContent = label;
-      var n = document.createElement('span'); n.className = 'n'; n.textContent = count(nCat[c]);
-      sum.appendChild(s); sum.appendChild(n);
+      sum.appendChild(el('span', '', label));
+      sum.appendChild(icon('chevron'));
+      sum.appendChild(el('span', 'n', count(nCat[c])));
       box.appendChild(sum);
-      entry(box, 'All ' + label.toLowerCase(), nCat[c], 'cat', c, '', false);
-      Object.keys(byCat[c]).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; })
-        .forEach(function (arc) { entry(box, arc, byCat[c][arc], 'arc', c, arc, true); });
       rail.appendChild(box);
+      group.label = label;
+      pick.appendChild(group);
+      catPie[c] = entry(box, group, 'All ' + label.toLowerCase(), nCat[c], 'cat', c, '');
+      Object.keys(byCat[c]).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; })
+        .forEach(function (arc) { arcPie[c + '|' + arc] = entry(box, group, brief(arc), byCat[c][arc], 'arc', c, arc, arc); });
     });
+    items.forEach(function (it) { it.pie = arcPie[it.c + '|' + it.arc]; });
     rail.addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (b) { choose(b.dataset.kind, +b.dataset.cat, b.dataset.arc); }
@@ -395,29 +749,66 @@ button { cursor: pointer; }
     Array.prototype.forEach.call($('rail').querySelectorAll('button'), function (b) {
       var on = (b.dataset.kind + '|' + b.dataset.cat + '|' + b.dataset.arc) === want;
       b.setAttribute('aria-current', on ? 'true' : 'false');
-      if (on && b.parentNode.tagName === 'DETAILS') { b.parentNode.open = true; }
+      if (on && b.parentNode.tagName === 'DETAILS') { b.parentNode.open = true; }    // a folded section opens for its own archive
     });
     $('place').value = want;
+    // an archive with more than one folder gets a second menu that narrows the list to one of them
     var pick = $('folder'), subs = kind === 'arc' ? (subsOf[cat + '|' + arc] || []) : [];
     pick.textContent = '';
-    pick.hidden = subs.length < 2;
-    if (!pick.hidden) {
-      var all = document.createElement('option'); all.value = '*'; all.textContent = 'All ' + subs.length + ' folders';
+    $('folderPick').hidden = subs.length < 2;
+    $('bar').classList.toggle('split', subs.length >= 2);
+    if (subs.length >= 2) {
+      var all = document.createElement('option');
+      all.value = '*';
+      all.textContent = 'All ' + count(subs.length) + ' folders';
       pick.appendChild(all);
       subs.forEach(function (sub) {
-        var o = document.createElement('option'); o.value = '=' + sub; o.textContent = sub || '(top of the archive)';
+        var o = document.createElement('option');
+        o.value = '=' + sub;
+        o.textContent = sub ? spaced(sub) : '(top of the archive)';
         pick.appendChild(o);
       });
     }
     refresh();
   }
 
+  // ---- how far through the listening --------------------------------------------
+  function tally() {
+    var per = new Int32Array(pies.length), all = 0;
+    items.forEach(function (it) {
+      if (!marks.heard[it.f]) { return; }
+      all++;
+      per[it.pie]++;
+      per[catPie[it.c]]++;
+      if (it.c !== VOICE) { per[mainPie]++; }
+    });
+    per[allPie] = all;
+    pies.forEach(function (p, k) {
+      var h = per[k];
+      if (h === p.shown) { return; }
+      p.shown = h;
+      var pct = p.n ? 100 * h / p.n : 0;
+      // an archive that has been started shows a wedge you can see, and only a finished one shows a full disc
+      if (h > 0 && h < p.n) { pct = Math.min(92, Math.max(8, pct)); }
+      p.el.style.setProperty('--p', pct.toFixed(1));
+      p.btn.title = p.name + ': ' + count(h) + ' of ' + count(p.n) + ' played';
+    });
+    $('heardN').textContent = count(all);
+    $('heardBar').style.transform = 'scaleX(' + (items.length ? all / items.length : 0) + ')';
+    $('meter').setAttribute('aria-valuenow', all);
+  }
+
   // ---- the working list --------------------------------------------------------
-  // view: the sounds that match, in order. lines: what the list shows, which is
-  // the view plus a heading line wherever the folder changes (folder order only).
-  var view = [], lines = [];
+  // view: the sounds that match, in order. lines: what the list shows, which is the view plus a heading
+  // wherever the folder changes (folder order only). Only the lines on screen are built: a row is one
+  // height and a heading another, so where every line sits (tops) is known without building any of them.
+  var view = [], lines = [], tops = new Int32Array(1), rowH = 0;
+  var viewMs = 0, viewHeard = 0, searching = false;
   var lineOf = new Int32Array(items.length), viewPos = new Int32Array(items.length);
   var drawn = { from: -1, to: -1 };
+  function rowHeight() {       // a row is taller for a finger or on a narrow screen; the stylesheet decides
+    return (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--row'), 10) || 32) + GAP;
+  }
   function inSelection(it) {
     if (sel.kind === 'main') { return it.c !== VOICE; }
     if (sel.kind === 'cat') { return it.c === sel.cat; }
@@ -425,6 +816,12 @@ button { cursor: pointer; }
       return it.c === sel.cat && it.arc === sel.arc && (sel.folder === null || it.sub === sel.folder);
     }
     return true;
+  }
+  function showCount() {
+    $('count').textContent = !view.length ? 'No sounds'
+      : (sel.kind === 'arc' ? CATS[sel.cat] + ' \u00b7 ' : '') + plural(view.length, 'sound', 'sounds')
+        + (viewMs ? ' \u00b7 ' + total(viewMs) : '') + ' \u00b7 ' + count(viewHeard) + ' played'
+        + (sel.kind === 'main' && searching ? ' \u00b7 without voice-over' : '');
   }
   function refresh() {
     var words = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -449,100 +846,138 @@ button { cursor: pointer; }
     lineOf.fill(-1);
     viewPos.fill(-1);
     lines = [];
-    var ms = 0, head = null, lastDir = null, grouped = how === 'folder';
+    viewMs = 0; viewHeard = 0; searching = words.length > 0;
+    var lastDir = null, grouped = how === 'folder';
     for (var v = 0; v < view.length; v++) {
       var it = view[v];
-      ms += it.d;
+      viewMs += it.d;
+      if (marks.heard[it.f]) { viewHeard++; }
       if (grouped && it.dir !== lastDir) {
         lastDir = it.dir;
-        head = { head: sel.kind === 'arc' ? (it.sub || '(top of the archive)') : it.dir.replace(/\//g, ' \u203a '), n: 0 };
-        lines.push(head);
+        lines.push({ head: it });      // a heading, made from the first sound of its folder
       }
-      if (head) { head.n++; }
       viewPos[it.i] = v;
       lineOf[it.i] = lines.length;
       lines.push(it);
     }
     $('where').textContent = selLabel();
-    $('count').textContent = plural(view.length, 'sound', 'sounds') + ', ' + total(ms)
-      + (sel.kind === 'main' && words.length ? ' \u00b7 without voice-over' : '');
-    padEl.style.height = (lines.length * ROW) + 'px';
-    var old = listEl.querySelector('.empty');
-    if (old) { listEl.removeChild(old); }
+    showCount();
+    scrollEl.scrollTop = 0;
+    lay();
     if (!view.length) {
-      var p = document.createElement('p');
-      p.className = 'empty';
-      p.textContent = sel.kind === 'star' && !words.length ? 'No starred sounds yet. Press the star on a row, or S while it plays.'
-                                                            : 'Nothing matches. Clear the search or the filters to see more.';
+      var p = el('li', 'empty');
+      if (sel.kind === 'star' && !words.length) {
+        p.appendChild(el('b', '', 'Nothing starred yet'));
+        p.appendChild(document.createTextNode('Press the star on a row, or '));
+        p.appendChild(el('kbd', '', 'S'));
+        p.appendChild(document.createTextNode(' while a sound plays'));
+      } else {
+        p.appendChild(el('b', '', 'No sounds match'));
+        p.appendChild(document.createTextNode(sel.kind === 'main' && words.length
+          ? 'Clear the search or the filters to see more, or search Everything to include voice-over'
+          : 'Clear the search or the filters to see more'));
+      }
+      listEl.textContent = '';
       listEl.appendChild(p);
+      return;
     }
-    listEl.scrollTop = 0;
     draw(true);
   }
+  function lay() {             // work out where every line sits
+    rowH = rowHeight();
+    tops = new Int32Array(lines.length + 1);
+    var y = 0;
+    for (var k = 0; k < lines.length; k++) {
+      tops[k] = y;
+      y += lines[k].head === undefined ? rowH : k ? HEAD : HEAD_FIRST;
+    }
+    tops[lines.length] = y;
+    listEl.style.height = lines.length ? y + 'px' : '';
+    drawn = { from: -1, to: -1 };
+  }
+  function lineAt(y) {         // the line that covers this height of the list
+    var lo = 0, hi = lines.length;
+    while (lo < hi) {
+      var mid = (lo + hi) >> 1;
+      if (tops[mid + 1] <= y) { lo = mid + 1; } else { hi = mid; }
+    }
+    return lo;
+  }
   function draw(force) {
-    var from = Math.max(0, Math.floor(listEl.scrollTop / ROW) - EXTRA);
-    var to = Math.min(lines.length, Math.ceil((listEl.scrollTop + listEl.clientHeight) / ROW) + EXTRA);
+    if (!lines.length) { return; }
+    var y = scrollEl.scrollTop - listEl.offsetTop;
+    var from = Math.max(0, lineAt(y) - EXTRA);
+    var to = Math.min(lines.length, lineAt(y + scrollEl.clientHeight) + EXTRA + 1);
     if (!force && from === drawn.from && to === drawn.to) { return; }
     drawn = { from: from, to: to };
     var grouped = $('sort').value === 'folder';
     var frag = document.createDocumentFragment();
     for (var k = from; k < to; k++) {
-      var el = lines[k].head === undefined ? row(lines[k], grouped) : heading(lines[k]);
-      el.style.top = (k * ROW) + 'px';
-      frag.appendChild(el);
+      var line = lines[k].head === undefined ? row(lines[k], grouped) : heading(lines[k].head, k === 0);
+      line.style.top = tops[k] + 'px';
+      frag.appendChild(line);
     }
-    padEl.textContent = '';
-    padEl.appendChild(frag);
+    listEl.textContent = '';
+    listEl.appendChild(frag);
   }
-  function heading(h) {
-    var g = document.createElement('div');
-    g.className = 'grp';
-    var b = document.createElement('b'); b.textContent = h.head; b.title = h.head; g.appendChild(b);
-    var s = document.createElement('span'); s.textContent = count(h.n); g.appendChild(s);
+  function heading(it, first) {
+    var g = el('li', first ? 'grp first' : 'grp');
+    g.title = it.dir;
+    where(it, sel.kind !== 'arc').forEach(function (b) { g.appendChild(b); });
     return g;
   }
+  var blank = (function () {   // a row with nothing filled in; every row on screen starts as a copy of it
+    var li = el('li', 'row'), go = el('button', 'go'), what = el('button', 'what'), st = el('button', 'star');
+    go.type = what.type = st.type = 'button';
+    go.appendChild(el('i', 'mark'));
+    go.appendChild(icon('play'));
+    what.appendChild(el('span', 'leaf'));
+    what.appendChild(el('span', 'said', ', played'));
+    st.appendChild(icon('star'));
+    li.appendChild(go); li.appendChild(el('span', 'dur')); li.appendChild(what); li.appendChild(el('span', 'fmt')); li.appendChild(st);
+    return li;
+  })();
   function row(it, grouped) {
-    var li = document.createElement('div');
-    li.className = 'row';
-    li.setAttribute('role', 'listitem');
+    var li = blank.cloneNode(true), what = li.querySelector('.what');
     li.dataset.i = it.i;
-    var go = document.createElement('button');
-    go.type = 'button'; go.className = 'go'; go.setAttribute('aria-label', 'Play ' + it.leaf);
-    var what = document.createElement('button');
-    what.type = 'button'; what.className = 'what'; what.title = it.f;
-    var leaf = document.createElement('span'); leaf.className = 'leaf'; leaf.textContent = it.leaf;
-    what.appendChild(leaf);
+    li.querySelector('.dur').textContent = it.d ? tc(it.d) : '';
+    what.title = it.f;
+    what.firstChild.textContent = it.leaf;
     if (!grouped) {
-      var c = document.createElement('span'); c.className = 'ctx'; c.textContent = it.dir.replace(/\//g, ' \u203a ');
-      what.appendChild(c);
+      var c = el('span', 'ctx');
+      where(it, true).forEach(function (b) { c.appendChild(b); });
+      what.insertBefore(c, what.lastChild);
     }
-    li.appendChild(go); li.appendChild(what);
-    var fmt = document.createElement('span'); fmt.className = 'fmt'; fmt.textContent = it.ext; li.appendChild(fmt);
-    var d = document.createElement('span'); d.className = 'dur'; d.textContent = length(it.d); li.appendChild(d);
-    var st = document.createElement('button');
-    st.type = 'button'; st.className = 'star'; st.textContent = '\u2605';
-    st.setAttribute('aria-label', 'Star ' + it.leaf);
-    li.appendChild(st);
+    li.querySelector('.fmt').textContent = it.ext;
+    li.querySelector('.star').setAttribute('aria-label', 'Star ' + it.leaf);
     paint(it, li);
     return li;
   }
   function paint(it, li) {
-    li = li || padEl.querySelector('.row[data-i="' + it.i + '"]');
+    if (it.i === cur) { deckStar(); }
+    li = li || listEl.querySelector('.row[data-i="' + it.i + '"]');
     if (!li) { return; }
+    var going = cur === it.i && !au.paused;
     li.classList.toggle('cur', cur === it.i);
-    li.classList.toggle('playing', cur === it.i && !au.paused);
+    li.classList.toggle('playing', going);
     li.classList.toggle('heard', !!marks.heard[it.f]);
     li.classList.toggle('broken', !!broken[it.f]);
+    var go = li.querySelector('.go');
+    go.setAttribute('aria-label', (going ? 'Pause ' : 'Play ') + it.leaf);
+    go.querySelector('use').setAttribute('href', going ? '#i-pause' : '#i-play');
     li.querySelector('.star').setAttribute('aria-pressed', marks.stars[it.f] ? 'true' : 'false');
   }
   var drawQueued = false;
-  listEl.addEventListener('scroll', function () {
+  scrollEl.addEventListener('scroll', function () {
     if (drawQueued) { return; }
     drawQueued = true;
     requestAnimationFrame(function () { drawQueued = false; draw(false); });
   });
-  window.addEventListener('resize', function () { draw(true); });
-  padEl.addEventListener('click', function (e) {
+  window.addEventListener('resize', function () {
+    if (rowHeight() !== rowH) { lay(); }     // the window crossed the width at which rows grow taller
+    draw(true);
+  });
+  listEl.addEventListener('click', function (e) {
     var li = e.target.closest('.row');
     if (!li) { return; }
     var it = items[+li.dataset.i];
@@ -550,7 +985,9 @@ button { cursor: pointer; }
   });
 
   // ---- playing -------------------------------------------------------------------
-  var cur = -1, broken = {}, failsInARow = 0;
+  var cur = -1, broken = {};
+  var walking = false;         // whether Autoplay, not a hand, brought the deck to its sound
+  var failsInARow = 0;
   function play(it) {
     if (!it) { return; }
     if (cur === it.i && au.src) {
@@ -559,35 +996,45 @@ button { cursor: pointer; }
     }
     var before = items[cur];
     cur = it.i;
+    walking = false;
     if (before) { paint(before); }
     au.src = url(it);
-    $('nowName').textContent = it.leaf;
-    $('nowPath').textContent = it.f;
-    $('tAll').textContent = clock(it.d / 1000);
-    $('seek').value = 0;
+    toDeck(it);
     start();
     reveal(it);
     paint(it);
+  }
+  function toDeck(it) {        // put a sound in the deck
+    $('nowName').textContent = it.leaf;
+    $('nowPath').textContent = it.f;
+    $('nowPath').title = it.f;
+    $('deck').classList.add('loaded');
+    $('seek').disabled = false;
+    $('nowStar').disabled = false;
+    $('copyPath').disabled = false;
+    $('seek').value = 0;
+    setLength(it.d / 1000);
   }
   function start() {
     var p = au.play();
     if (p && p.catch) { p.catch(function () { /* the error event reports real failures */ }); }
   }
-  function reveal(it) {
+  function reveal(it) {        // bring a sound's row into sight, with a row or two beyond it
     var k = lineOf[it.i];
     if (k < 0) { return; }
-    var y = k * ROW, top = listEl.scrollTop, h = listEl.clientHeight;
-    if (y < top + ROW) { listEl.scrollTop = Math.max(0, y - 2 * ROW); }
-    else if (y + 2 * ROW > top + h) { listEl.scrollTop = y + 3 * ROW - h; }
+    var y = listEl.offsetTop + tops[k], top = scrollEl.scrollTop, h = scrollEl.clientHeight;
+    if (y < top + rowH) { scrollEl.scrollTop = Math.max(0, y - 2 * rowH); }
+    else if (y + 2 * rowH > top + h) { scrollEl.scrollTop = y + 3 * rowH - h; }
     draw(false);
   }
-  function step(by) {
+  function step(by, byItself) {
     if (!view.length) { return; }
     var at = cur === -1 ? -1 : viewPos[cur];
     var to = at === -1 ? (by > 0 ? 0 : view.length - 1) : at + by;
     if (to < 0 || to >= view.length) { return; }
     var it = view[to];
     if (cur === it.i) { au.currentTime = 0; start(); } else { play(it); }
+    walking = !!byItself;
   }
   function star(it) {
     if (!it) { return; }
@@ -598,48 +1045,131 @@ button { cursor: pointer; }
     if (sc) { sc.textContent = count(Object.keys(marks.stars).length); }
     if (sel.kind === 'star' || $('onlyStar').checked) { refresh(); }
   }
-  au.addEventListener('play', function () { $('playBtn').innerHTML = '&#10073;&#10073;'; $('playBtn').setAttribute('aria-label', 'Pause'); if (items[cur]) { paint(items[cur]); } });
-  au.addEventListener('pause', function () { $('playBtn').innerHTML = '&#9654;'; $('playBtn').setAttribute('aria-label', 'Play'); if (items[cur]) { paint(items[cur]); } });
+  function deckStar() {
+    var it = items[cur], on = !!(it && marks.stars[it.f]);
+    $('nowStar').setAttribute('aria-pressed', on ? 'true' : 'false');
+    $('nowStar').setAttribute('aria-label', it ? (on ? 'Remove the star from ' : 'Star ') + it.leaf : 'Star');
+  }
+
+  // ---- the timeline ------------------------------------------------------------------
+  // The seam above the deck is ruled for the sound that is loaded: a short effect gets a mark every
+  // few hundredths of a second, a music track one every few seconds.
+  var STEPS = [[0.05, 0.01], [0.1, 0.02], [0.25, 0.05], [0.5, 0.1], [1, 0.2], [2, 0.5], [5, 1], [10, 2], [15, 5], [30, 10],
+               [60, 10], [120, 30], [300, 60], [600, 120], [1800, 300], [3600, 600]];
+  var dur = 0, tlWidth = 0, seeking = false, raf = 0;
+  // someone who has asked for less motion gets the counter a few times a second, not on every frame
+  var STILL = !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function setLength(sec) {
+    dur = sec;
+    $('tAll').textContent = tc(sec * 1000);
+    rule();
+    moveTo(au.currentTime || 0);
+  }
+  function rule() {
+    var box = $('ruler');
+    box.textContent = '';
+    tlWidth = box.clientWidth;
+    if (!(dur > 0) || !tlWidth) { return; }
+    var room = Math.max(2, Math.floor(tlWidth / 88));       // a written mark needs about this much room
+    var pair = STEPS[STEPS.length - 1];
+    for (var k = 0; k < STEPS.length; k++) { if (dur / STEPS[k][0] <= room) { pair = STEPS[k]; break; } }
+    var big = pair[0], small = pair[1], every = Math.round(big / small), n = Math.floor(dur / small + 1e-9);
+    var frag = document.createDocumentFragment();
+    for (var j = 0; j <= n; j++) {
+      var t = j * small, lead = j % every === 0;
+      var tick = el('i', lead ? 't big' : 't');
+      tick.style.left = (100 * t / dur) + '%';
+      if (lead && (dur - t) * tlWidth / dur > 64) { tick.appendChild(el('b', '', big < 1 ? tc(t * 1000) : clock(t))); }
+      frag.appendChild(tick);
+    }
+    box.appendChild(frag);
+  }
+  function moveTo(sec) {       // put the counter, the line and the playhead at a moment; gives back how far along it is
+    var p = dur > 0 ? Math.min(1, Math.max(0, sec / dur)) : 0;
+    $('tNow').textContent = tc(sec * 1000);
+    $('tlFill').style.transform = 'scaleX(' + p + ')';
+    $('tlHead').style.transform = 'translateX(' + (p * tlWidth) + 'px)';
+    return p;
+  }
+  function frame() {
+    raf = 0;
+    if (!seeking) { $('seek').value = Math.round(10000 * moveTo(au.currentTime)); }
+    if (!STILL && !au.paused && !au.ended) { raf = requestAnimationFrame(frame); }
+  }
+  function playIcon(going) {
+    $('playBtn').querySelector('use').setAttribute('href', going ? '#i-pause' : '#i-play');
+    $('playBtn').setAttribute('aria-label', going ? 'Pause' : 'Play');
+  }
+  au.addEventListener('play', function () {
+    playIcon(true);
+    if (items[cur]) { paint(items[cur]); }
+    if (!STILL && !raf) { raf = requestAnimationFrame(frame); }
+  });
+  au.addEventListener('pause', function () { playIcon(false); if (items[cur]) { paint(items[cur]); } });
   au.addEventListener('playing', function () {
     var it = items[cur];
     failsInARow = 0;
-    if (it && !marks.heard[it.f]) { marks.heard[it.f] = 1; persist(); paint(it); }
+    if (it && !marks.heard[it.f]) {
+      marks.heard[it.f] = 1;
+      persist();
+      paint(it);
+      tally();
+      if (viewPos[it.i] !== -1) { viewHeard++; showCount(); }
+    }
     document.title = (it ? it.leaf + ' \u2013 ' : '') + 'Wizard101 sound library';
+    if (!STILL && !raf) { raf = requestAnimationFrame(frame); }     // a repeat starts again without a play event
   });
-  au.addEventListener('loadedmetadata', function () { if (isFinite(au.duration)) { $('tAll').textContent = clock(au.duration); } });
-  au.addEventListener('timeupdate', function () {
-    $('tNow').textContent = clock(au.currentTime);
-    if (!seeking && isFinite(au.duration) && au.duration > 0) { $('seek').value = Math.round(1000 * au.currentTime / au.duration); }
+  au.addEventListener('loadedmetadata', function () {
+    if (isFinite(au.duration) && Math.abs(au.duration - dur) > 0.02) { setLength(au.duration); }
   });
+  au.addEventListener('timeupdate', function () { if (!raf) { frame(); } });
   au.addEventListener('ended', function () {
     if ($('loop').checked) { au.currentTime = 0; start(); return; }
-    if ($('auto').checked) { step(1); }
+    if ($('auto').checked) { step(1, true); }
   });
   au.addEventListener('error', function () {
     var it = items[cur];
     if (!it) { return; }
     broken[it.f] = 1;
     paint(it);
-    failsInARow++;
+    failsInARow = walking ? failsInARow + 1 : 1;     // only a run that Autoplay walked into counts as a run
     if (failsInARow >= 5) {
-      note('Several sounds in a row could not be opened. If the folder was copied without some archives, their sounds are '
-           + 'not available here. If nothing plays at all, this page is not inside the audio folder: keep Listen.html beside '
-           + 'the archive folders such as Music-WorldData. On Windows, a folder that sits very deep on the disk also stops '
-           + 'files from opening: move the whole folder somewhere with a short path, such as the top of a drive.', true);
+      note('Several sounds in a row could not be opened, so playing has stopped. If only some of the archive folders were '
+           + 'copied, the sounds from the others are not here. If nothing plays at all, this page is not inside the audio '
+           + 'folder: keep Listen.html beside the archive folders such as Music-WorldData.', true);
       return;
     }
-    note('Could not play ' + it.f + '. It may not have been copied, this browser may not play .' + it.ext
-         + ' files, or the folder may sit too deep on the disk for Windows to open the file.', true);
-    // keep walking, so one missing file does not stop a long listen
-    if ($('auto').checked) { setTimeout(function () { if (items[cur] === it) { step(1); } }, 300); }
+    note(deep(it) ? 'Could not play ' + it.f + ': its full path is longer than 259 characters, which Windows does not let a '
+                    + 'browser open. ' + DEEP_FIX
+                  : 'Could not play ' + it.f + '. The file may not have been copied, it may be damaged, or this browser may '
+                    + 'not be able to play .' + it.ext + ' files.',
+         true);
+    // a sound that Autoplay walked onto is stepped over, so one bad file does not end a long listen;
+    // one that was picked by hand stays put, so it is clear which sound the message is about
+    if (walking && $('auto').checked) { setTimeout(function () { if (items[cur] === it) { step(1, true); } }, 300); }
   });
-  var seeking = false;
-  $('seek').addEventListener('input', function () { seeking = true; if (isFinite(au.duration)) { $('tNow').textContent = clock(au.duration * this.value / 1000); } });
-  $('seek').addEventListener('change', function () { if (isFinite(au.duration)) { au.currentTime = au.duration * this.value / 1000; } seeking = false; });
+  $('seek').addEventListener('input', function () { seeking = true; moveTo(dur * this.value / 10000); });
+  $('seek').addEventListener('change', function () {
+    if (isFinite(au.duration)) { au.currentTime = au.duration * this.value / 10000; }
+    seeking = false;
+  });
+  var resized = 0;
+  function reRule() {          // the marks and the playhead are placed for the width they were drawn at
+    if (resized) { return; }
+    resized = requestAnimationFrame(function () {
+      resized = 0;
+      if ($('ruler').clientWidth === tlWidth) { return; }
+      rule();
+      moveTo(seeking ? dur * $('seek').value / 10000 : au.currentTime || 0);
+    });
+  }
+  if (window.ResizeObserver) { new ResizeObserver(reRule).observe($('ruler')); } else { window.addEventListener('resize', reRule); }
   $('playBtn').addEventListener('click', function () { if (cur === -1) { step(1); } else { play(items[cur]); } });
   $('prevBtn').addEventListener('click', function () { step(-1); });
   $('nextBtn').addEventListener('click', function () { step(1); });
-  $('vol').addEventListener('input', function () { au.volume = this.value / 100; prefs.vol = +this.value; persist(); });
+  $('nowStar').addEventListener('click', function () { star(items[cur]); });
+  function showVol() { $('vol').style.setProperty('--v', $('vol').value + '%'); }
+  $('vol').addEventListener('input', function () { au.volume = this.value / 100; prefs.vol = +this.value; showVol(); persist(); });
   $('auto').addEventListener('change', function () { prefs.auto = this.checked; persist(); });
   $('copyPath').addEventListener('click', function () {
     var it = items[cur];
@@ -656,41 +1186,55 @@ button { cursor: pointer; }
   // ---- keyboard ----------------------------------------------------------------------
   document.addEventListener('keydown', function (e) {
     var tag = (e.target.tagName || '').toLowerCase();
-    if (e.key === 'Escape' && e.target === $('q')) { $('q').value = ''; refresh(); return; }
-    // typing in a field, or adjusting a slider or a menu, keeps its own keys
-    if (tag === 'select' || tag === 'textarea' || (tag === 'input' && e.target.type !== 'checkbox')) { return; }
+    var onSeek = e.target === $('seek');
+    var key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (key === 'Escape' && e.target === $('q')) { $('q').value = ''; refresh(); return; }
+    // typing in a field, or adjusting the volume or a menu, keeps its own keys; on the timeline the arrows mean what they mean everywhere
+    if (tag === 'select' || tag === 'textarea' || (tag === 'input' && e.target.type !== 'checkbox' && !onSeek)) { return; }
     if (e.ctrlKey || e.metaKey || e.altKey) { return; }
-    if (e.key === ' ') {
-      // Space presses whatever has the focus, except inside the list: there it always plays or
-      // pauses the current sound, so it keeps working after a row was clicked (Enter plays a focused row)
-      if (tag === 'summary' || tag === 'input' || (tag === 'button' && !e.target.closest('#pad'))) { return; }
+    if (key === ' ') {
+      // Space presses whatever has the focus, except inside the list: there it always plays or pauses the sound in
+      // the deck, so it still means "pause" after the list has walked on from the row that was clicked (Enter
+      // still presses a focused row)
+      if (tag === 'summary' || (tag === 'input' && !onSeek) || (tag === 'button' && !e.target.closest('#list'))) { return; }
       e.preventDefault();
       if (cur === -1) { step(1); } else { play(items[cur]); }
     }
-    else if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); step(1); }
-    else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); step(-1); }
-    else if (e.key === 'ArrowRight') { if (isFinite(au.duration)) { au.currentTime = Math.min(au.duration, au.currentTime + 5); } }
-    else if (e.key === 'ArrowLeft') { au.currentTime = Math.max(0, au.currentTime - 5); }
-    else if (e.key === 's') { star(items[cur]); }
-    else if (e.key === '/') { e.preventDefault(); $('q').focus(); }
+    else if (key === 'ArrowDown' || key === 'j') { e.preventDefault(); step(1); }
+    else if (key === 'ArrowUp' || key === 'k') { e.preventDefault(); step(-1); }
+    else if (key === 'ArrowRight') {
+      if (onSeek) { e.preventDefault(); }
+      if (isFinite(au.duration)) { au.currentTime = Math.min(au.duration, au.currentTime + 5); }
+    }
+    else if (key === 'ArrowLeft') {
+      if (onSeek) { e.preventDefault(); }
+      au.currentTime = Math.max(0, au.currentTime - 5);
+    }
+    else if (key === 's') { star(items[cur]); }
+    else if (key === '/') { e.preventDefault(); $('q').focus(); }
   });
 
   // ---- notices and tools -----------------------------------------------------------
-  function note(text, bad, lines, action) {
+  // kind: true for something wrong, 'ok' for a check that passed, anything else for plain news.
+  // action: a button other than Dismiss, as { label, run }
+  function note(text, kind, list, action) {
     var n = $('notice');
     n.hidden = false;
-    n.className = 'notice' + (bad ? ' bad' : '');
-    n.textContent = text;
-    if (lines && lines.length) {
-      var ul = document.createElement('ul');
-      lines.forEach(function (l) { var li = document.createElement('li'); li.textContent = l; ul.appendChild(li); });
-      n.appendChild(ul);
+    n.className = 'notice' + (kind === true ? ' bad' : kind === 'ok' ? ' ok' : '');
+    n.textContent = '';
+    var msg = el('div', 'msg');
+    msg.appendChild(el('p', '', text));
+    if (list && list.length) {
+      var ul = el('ul');
+      list.forEach(function (l) { ul.appendChild(el('li', '', l)); });
+      msg.appendChild(ul);
     }
-    var x = document.createElement('button');
-    x.type = 'button'; x.textContent = action ? action.label : 'Dismiss';
-    x.addEventListener('click', action ? action.run : function () { n.hidden = true; });
+    var x = el('button', '', action ? action.label : 'Dismiss');
+    x.type = 'button';
+    x.addEventListener('click', action ? action.run : function () { n.hidden = true; draw(true); });
+    n.appendChild(msg);
     n.appendChild(x);
-    draw(true);   // the notice changes how tall the list is
+    draw(true);      // the notice changes how much of the list is in sight
   }
   function download(name, text, type) {
     var a = document.createElement('a');
@@ -703,9 +1247,8 @@ button { cursor: pointer; }
   }
   function closeTools() { $('tools').removeAttribute('open'); }
 
-  // Opening every file one after another would take a long time on a set this
-  // size, so the check covers the list on screen, runs a few at once, and can
-  // be stopped.
+  // Opening fifty thousand files one after another would take a long time, so the check covers the
+  // list on screen, opens a few files at once, and can be stopped.
   var checking = false;
   $('checkBtn').addEventListener('click', function () { closeTools(); checkFiles(view); });
   function checkFiles(list) {
@@ -713,11 +1256,12 @@ button { cursor: pointer; }
     checking = true;
     list = list.slice();
     document.documentElement.setAttribute('data-check', 'running');
-    var at = 0, done = 0, live = 0, bad = [], stopped = false, began = Date.now(), lastNote = 0;
+    var at = 0, done = 0, live = 0, bad = [], badDeep = 0, stopped = false, began = Date.now(), said = 0;
     var stop = { label: 'Stop', run: function () { stopped = true; } };
     function progress() {
-      if (Date.now() - lastNote < 400) { return; }
-      lastNote = Date.now();
+      // progress is said a couple of times a second, not once per file, so it can be followed (and read out)
+      if (Date.now() - said < 400) { return; }
+      said = Date.now();
       note('Checking the files: ' + count(done) + ' of ' + count(list.length) + ' \u2026', false, null, stop);
     }
     function pump(probe) {
@@ -734,7 +1278,12 @@ button { cursor: pointer; }
         clearTimeout(timer);
         probe.onloadedmetadata = probe.onerror = null;
         done++;
-        if (why) { bad.push(it.f + '  (' + why + ')'); broken[it.f] = 1; paint(it); }
+        if (why) {
+          bad.push(it.f + '  (' + (deep(it) ? 'path too long for Windows' : why) + ')');
+          if (deep(it)) { badDeep++; }
+          broken[it.f] = 1;
+          paint(it);
+        }
         progress();
         pump(probe);
       }
@@ -749,16 +1298,19 @@ button { cursor: pointer; }
         (stopped ? 'stopped ' : bad.length ? 'failed ' : 'ok ') + (done - bad.length) + ' of ' + list.length);
       var shown = bad.slice(0, 200);
       if (bad.length > shown.length) { shown.push('\u2026 and ' + count(bad.length - shown.length) + ' more'); }
+      var why = 'Copy those again from the original folder.';
+      if (badDeep) {
+        why = (badDeep === bad.length ? 'They have' : count(badDeep) + ' of them have')
+          + ' a full path longer than 259 characters, which Windows does not let a browser open. ' + DEEP_FIX
+          + (badDeep === bad.length ? '' : ' Copy the others again from the original folder.');
+      }
       if (stopped) {
-        note('Check stopped after ' + count(done) + ' of ' + count(list.length) + ' files; '
-             + (bad.length ? count(bad.length) + ' could not be opened.' : 'all of those opened.'), !!bad.length, shown);
+        note('The check was stopped after ' + count(done) + ' of ' + count(list.length) + ' files. '
+             + (bad.length ? count(bad.length) + ' of those could not be opened. ' + why : 'All of those opened.'), !!bad.length, shown);
       } else if (bad.length) {
-        note(count(bad.length) + ' of ' + count(list.length) + ' files could not be opened. '
-             + (tooDeep ? 'This folder sits too deep on the disk for Windows to open them: move the whole folder somewhere '
-                          + 'with a shorter path, such as the top of a drive.'
-                        : 'If they were not copied, copy them again from the original folder.'), true, shown);
+        note(count(bad.length) + ' of ' + count(list.length) + ' files could not be opened. ' + why, true, shown);
       } else {
-        note('All ' + count(list.length) + ' files in this list are here and open correctly (checked in ' + secs + ' s).', false);
+        note('All ' + count(list.length) + ' files in this list are here and open correctly (checked in ' + secs + ' s).', 'ok');
       }
     }
     for (var p = 0; p < Math.min(PROBES, list.length); p++) {
@@ -781,17 +1333,23 @@ button { cursor: pointer; }
     reader.onload = function () {
       try {
         var s = JSON.parse(reader.result);
-        if (!s || typeof s !== 'object' || (!s.stars && !s.heard)) { throw new Error('not a stars file'); }
+        // any other JSON file would otherwise be answered with "loaded 0 new stars"
+        var heard = s && typeof s === 'object' && s.heard && typeof s.heard === 'object' && !Array.isArray(s.heard) ? s.heard : null;
+        if (!s || typeof s !== 'object' || (!Array.isArray(s.stars) && !heard)) { throw new Error('not a stars file'); }
         var known = {};
         items.forEach(function (it) { known[it.f] = 1; });
         var added = 0;
-        (s.stars || []).forEach(function (f) { if (known[f] && !marks.stars[f]) { marks.stars[f] = 1; added++; } });
-        Object.keys(s.heard || {}).forEach(function (dir) {
-          (s.heard[dir] || []).forEach(function (name) { if (known[dir + '/' + name]) { marks.heard[dir + '/' + name] = 1; } });
+        (Array.isArray(s.stars) ? s.stars : []).forEach(function (f) { if (known[f] && !marks.stars[f]) { marks.stars[f] = 1; added++; } });
+        Object.keys(heard || {}).forEach(function (dir) {
+          (Array.isArray(heard[dir]) ? heard[dir] : []).forEach(function (name) {
+            if (known[dir + '/' + name]) { marks.heard[dir + '/' + name] = 1; }
+          });
         });
         persist();
         $('starCount').textContent = count(Object.keys(marks.stars).length);
         refresh();
+        tally();
+        deckStar();
         note('Loaded ' + plural(added, 'new star', 'new stars') + ' from ' + file.name + '.', false);
       } catch (e) {
         note(file.name + ' is not a stars file saved by this page.', true);
@@ -815,55 +1373,61 @@ button { cursor: pointer; }
     marks.heard = {};
     persist();
     refresh();
+    tally();
   });
   document.addEventListener('click', function (e) { if (!e.target.closest('#tools')) { closeTools(); } });
 
   // ---- start -----------------------------------------------------------------------------
-  var perCat = CATS.map(function () { return 0; }), ms = 0;
-  items.forEach(function (it) { perCat[it.c]++; ms += it.d; });
-  $('summary').textContent = count(items.length) + ' sounds from Wizard101' + (DATA.build ? ' (build ' + DATA.build + ')' : '') + ': '
-    + CATS.map(function (label, c) { return count(perCat[c]) + ' ' + label.toLowerCase(); }).join(', ') + '; ' + total(ms)
-    + ' in all. Works offline; keep this page inside the audio folder.';
-  $('vol').value = prefs.vol; au.volume = prefs.vol / 100;
+  var allMs = 0;
+  items.forEach(function (it) { allMs += it.d; });
+  $('summary').textContent = plural(items.length, 'sound', 'sounds') + (allMs ? ' \u00b7 ' + total(allMs) : '');
+  if (DATA.build) {
+    $('build').textContent = 'Build ' + DATA.build;
+    $('build').title = 'The game build these sounds were extracted from: ' + DATA.build;
+    $('build').hidden = false;
+  }
+  $('heardOf').textContent = 'of ' + count(items.length) + ' played';
+  $('meter').setAttribute('aria-valuemax', items.length);
+  $('vol').value = prefs.vol; au.volume = prefs.vol / 100; showVol();
   $('auto').checked = prefs.auto;
   var typing = 0;
   $('q').addEventListener('input', function () { clearTimeout(typing); typing = setTimeout(refresh, 120); });
   ['onlyStar', 'onlyNew', 'sort'].forEach(function (id) { $(id).addEventListener('change', refresh); });
   buildRail();
   choose('main', -1, '');
+  tally();
   if (!canStore) { note('This browser will not remember stars between visits for a page opened from a folder. Use Tools \u203a Save my stars to a file.', false); }
   window.soundLibrary = { items: items, view: function () { return view; }, lines: function () { return lines; }, choose: choose,
                           play: play, step: step, audio: au, check: checkFiles, marks: marks };
-  // On Windows a browser cannot open a file whose full path is longer than 259 characters. When this
-  // page was opened from a folder, it knows its own path and can say how many sounds that affects.
-  var tooDeep = (function () {
-    if (location.protocol !== 'file:') { return 0; }
-    var here;
-    try { here = decodeURIComponent(location.pathname); } catch (e) { return 0; }
-    if (!/^\/[A-Za-z]:\//.test(here)) { return 0; }
-    var base = here.lastIndexOf('/'), over = 0;   // "/C:/a/b/Listen.html": the folder with its last slash is this long
-    items.forEach(function (it) { if (base + it.f.length > 259) { over++; } });
-    return over;
-  })();
-  if (tooDeep) {
-    note('This folder sits too deep on the disk for Windows: ' + count(tooDeep) + ' of the ' + count(items.length)
-         + ' sounds have a full path longer than 259 characters, and the browser cannot open those here. Move the whole '
-         + 'folder somewhere with a shorter path, such as the top of a drive, and open Listen.html there.', true);
+  function tryOne(it, good, bad) {      // can this one file be opened?
+    var a = new Audio();
+    a.preload = 'metadata';
+    a.onloadedmetadata = good;
+    a.onerror = bad;
+    a.src = url(it);
   }
   if (/[?&]check\b/.test(location.search)) {
     // Listen.html?check checks every file straight away (handy right after copying the folder)
     choose('all', -1, '');
     checkFiles(view);
-  } else if (view.length && !tooDeep) {
-    // one quick look for the first file, so a page that was moved out of its folder says so straight away
-    var first = new Audio();
-    first.preload = 'metadata';
-    first.onerror = function () {
-      note('The first sound was not found next to this page. Keep Listen.html inside the audio folder, beside the archive '
-           + 'folders such as Music-WorldData. If only part of the set was copied, the rest will show as unavailable. '
-           + 'On Windows, a folder that sits very deep on the disk can also stop files from opening.', true);
+  } else if (view.length) {
+    // Two quick looks, so the two usual reasons for silence are named straight away: the page was moved out of
+    // its folder, or the folder sits so deep on the disk that Windows will not open the longest paths in it.
+    var far = items.filter(deep), near = null;
+    for (var k = 0; k < view.length && !near; k++) { if (!deep(view[k])) { near = view[k]; } }
+    var tooDeep = function () {
+      note('This folder sits too deep on the disk for Windows: ' + count(far.length) + ' of the ' + count(items.length)
+           + ' sounds have a full path longer than 259 characters, and this browser cannot open those here. ' + DEEP_FIX, true);
     };
-    first.src = url(view[0]);
+    if (!near) {
+      tryOne(far[0], null, tooDeep);
+    } else {
+      tryOne(near, far.length ? function () { tryOne(far[0], null, tooDeep); } : null, function () {
+        note('The first sound was not found next to this page. Keep Listen.html inside the audio folder, beside the archive '
+             + 'folders such as Music-WorldData. If only some of the archive folders were copied, the sounds from the others '
+             + 'cannot be played here.', true);
+      });
+    }
   }
 })();
 </script>

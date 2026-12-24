@@ -274,36 +274,46 @@ Fifty thousand files in eleven hundred folders are slow to go through in a
 file manager. `Listen.html`, written into the output folder by every `rip`,
 is there to make that easier. Open it with a web browser:
 
-- **Browse.** The library is down the side: *Music and sound effects* (the
-  starting view), *Everything*, *Starred*, and then Music, Sound effects and
-  Voice-over, each listing the archives that hold such sounds. Choose an
-  archive and a second menu narrows it to one folder. Voice-over is half of
-  a full set, so it stays out of the way until you choose it.
-- **Search.** The box matches file, folder and archive names. Several words
-  must all match.
-- **Listen quickly.** Click a row to play. With **Play next automatically**
-  on, it walks down the list by itself. Space plays or pauses, the up and
+- **Browse and search.** The library is down the side: *Music and effects*
+  (the starting view, all music and sound effects), *Everything*, *Starred*,
+  and then three parts (music, sound effects and voice-over) that each fold
+  away with a click on their heading. Each part lists the archives that hold
+  such sounds, without the `-WorldData` that most archive names end in.
+  Choose an archive and a menu above the list narrows it to one folder.
+  Voice-over is half of a full set, so it starts folded and stays out of the
+  starting view. The search box matches file, folder and archive names;
+  several words must all match.
+- **Listen quickly.** Click a row to play. With **Autoplay** on, it walks
+  down the list by itself, and a file that will not open is marked and
+  stepped over instead of ending the walk. Space plays or pauses, the up and
   down arrows move through the list, the left and right arrows skip five
-  seconds, `S` stars the current sound and `/` jumps to the search box.
-- **Sort.** Folder order, name, longest first or shortest first. Longest
-  first is a quick way to find music that the game keeps among its effects.
-- **Keep track.** Star the sounds you want to come back to. Sounds you have
-  played get a tick, and **Not played yet** hides them.
+  seconds, `S` stars the current sound and `/` jumps to the search box. The
+  keys are also listed in the **Tools** menu.
+- **See where you are in a sound.** The line above the player is a timeline
+  marked in the seconds of the sound that is loaded, down to hundredths for
+  a short effect. Click or drag along it to move.
+- **Keep track.** Every sound has a small ring in front of it that fills in
+  once you have played it. The side panel counts how many sounds you have
+  played so far and shows the same mark for each archive, and **Not played**
+  hides the ones you have heard. Star the sounds you want to come back to.
+- **Sort.** In folder order, by name, longest first or shortest first.
+  Longest first is a quick way to find music that the game keeps among its
+  effects.
 - **Tools.** Check that the files in the list shown are present and open,
-  save your stars to a file or load them back, and export the list shown as
-  a spreadsheet.
+  save your stars to a file or load them back, and export the list you are
+  looking at as a spreadsheet.
 
 The page needs no internet connection and no server. It is a single file
 that finds each sound by its place next to it, so **you can copy the whole
 output folder to a USB drive or another computer and the page keeps working
 there**, as long as `Listen.html` stays beside the archive folders. You can
 also copy only some of the archive folders: sounds from the others then show
-as unavailable, and one missing file does not stop the list from playing on.
+as unavailable.
 
 After copying, open `Listen.html?check` to check every file, or use
 **Tools > Check that these files are here** for the list on screen. The
 check opens several files at once and can be stopped. On the full set of
-51,836 files it finished in about a minute.
+51,836 files it finished in under a minute.
 
 Things to know:
 
@@ -313,11 +323,20 @@ Things to know:
   such as `E:\wizard101-audio` is fine. During development the output sat
   196 characters deep, and 37,222 of the 51,836 files could not be opened
   by the page until the folder was reached through a shorter path. The page
-  notices this when it is opened and says how many sounds are affected. The
+  notices this when it is opened, says how many sounds are affected and
+  asks you to move the folder, and the file check says the same. The
   extractor itself is not affected by the limit.
-- Stars and "played" ticks are remembered by the browser on that computer.
+- Stars and "played" marks are remembered by the browser on that computer.
   To carry them somewhere else, use **Save my stars to a file** and load
   that file on the other side.
+- Lengths are written as minutes, seconds and hundredths, like `0:02.37`.
+  The list shows the length worked out when the sounds were extracted (the
+  manifest's `duration_ms`). The player shows the length your browser reads
+  from the file. For MP3 files the two usually differ by a few hundredths
+  of a second; for Ogg and WAV files they agree.
+- The page follows your system's light or dark setting. It uses fonts that
+  are already on the computer, because no font files are bundled, so the
+  lettering looks a little different on Windows than elsewhere.
 - Every file is MP3, Ogg Vorbis or plain WAV. Chrome, Edge and Firefox play
   all three. Safari only gained Ogg support recently, so an older Safari
   will not play the `.ogg` files, which include most of the newer music.
@@ -427,14 +446,22 @@ for the patch server. They use no game data and contact no outside server.
 They cover extraction, placeholder detection, download by category, the
 server-node fallback, refusing a mismatched build, re-running after a
 patch, hostile file names inside an archive, playing times, and what goes
-into the listening page.
+into the listening page. One test reads the page template itself and checks
+that its script only asks for elements and icons the markup defines,
+because no browser runs in the tests.
 
 The page's behaviour in a browser is not covered by these tests. It was
-checked by hand against the full 51,836-file set: opened straight from the
-folder in Microsoft Edge 159, where its own file check opened every file,
-and exercised through a local test server in a second Chromium-based
-browser (playing each format, search, sorting, stars, the file check, and
-files made to look missing).
+checked by hand against the full 51,836-file set:
+
+- Opened straight from a folder in Microsoft Edge 159, its own file check
+  opened every file.
+- Opened from the development folder, which sits 196 characters deep,
+  exactly the 37,222 sounds whose paths pass 259 characters failed, and the
+  page said so.
+- Through a local test server in a second Chromium-based browser: playing
+  each format, the keys, the timeline, search, sorting, stars, the file
+  check, and files made to look missing, in light and dark and at phone
+  sizes.
 
 ## Limitations
 
@@ -447,9 +474,11 @@ files made to look missing).
   non-audio extension would be found only with `--deep`, and only if it is
   on disk.
 - Category labels are heuristics. See [Output](#output).
-- The listening page has been tried in two Chromium-based browsers only.
-  It uses nothing unusual, so Chrome and Firefox should behave the same,
-  but that has not been checked, and Safari has not been tried at all.
+- The listening page has been tried in two Chromium-based browsers only,
+  on Windows 11. It uses nothing unusual, so Chrome and Firefox should
+  behave the same, but that has not been checked, and Safari has not been
+  tried at all. Phones were tried only as phone-sized windows in a desktop
+  browser.
 - The formats belong to the game and can change without notice.
 
 ## Legal

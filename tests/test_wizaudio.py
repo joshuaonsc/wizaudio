@@ -673,11 +673,14 @@ class ListeningPage(Base):
         r = W.stage_page(self.fx.out, db, log=quiet)
         self.assertEqual((r["written"], r["changed"], r["sounds"]), (True, True, 15))
         text = self.page_text()
-        # one self-contained file: the list is filled in and nothing points at the network
+        # one self-contained file: the list is filled in, nothing is fetched from anywhere,
+        # and nothing points at where it was built
         self.assertNotIn(W.PAGE_PLACEHOLDER, text)
-        self.assertNotIn("http://", text)
-        self.assertNotIn("https://", text)
+        self.assertIsNone(re.search(r"https?://|file://|<link\b|<script[^>]+\bsrc=|@import|<img\b", text))
+        self.assertNotIn(os.path.basename(self.tmp), text)
         self.assertNotIn("\r", text)
+        for needed in ('id="list"', 'id="q"', 'id="au"', "encodeURIComponent", "Check that these files are here"):
+            self.assertIn(needed, text)
         data = self.page_list(text)
         self.assertEqual(data["build"], BUILD)
         self.assertEqual(data["categories"], list(W.CATEGORIES))
@@ -722,6 +725,24 @@ class ListeningPage(Base):
         text = W.render_page(data).decode("utf-8")
         self.assertEqual(text.count("</script>"), 2)   # the data block and the page's own script
         self.assertEqual(self.page_list(text), data)
+
+    def test_the_script_only_reaches_for_what_is_on_the_page(self):
+        # there is no browser in the test run, so this catches the slip that would break the page
+        # silently: the script asking for an element or a drawing that the markup does not have
+        with open(W.PAGE_TEMPLATE, encoding="utf-8") as f:
+            html = f.read()
+        ids = re.findall(r'\bid="([^"]+)"', html)
+        self.assertEqual(len(ids), len(set(ids)), "an id is used twice")
+        made_by_the_script = {"starCount"}                    # the count beside "Starred"
+        wanted = set(re.findall(r"\$\('([^']+)'\)", html))
+        self.assertGreater(len(wanted), 20)
+        self.assertEqual(sorted(wanted - set(ids) - made_by_the_script), [])
+        drawn = re.findall(r'<symbol id="i-([a-z]+)"', html)
+        self.assertEqual(len(drawn), len(set(drawn)), "a drawing is defined twice")
+        used = (set(re.findall(r'href="#i-([a-z]+)"', html)) | set(re.findall(r"icon\('([a-z]+)'\)", html))
+                | set(re.findall(r"'#i-([a-z]+)'", html)))
+        self.assertEqual(sorted(used - set(drawn)), [], "a drawing is used but not defined")
+        self.assertEqual(sorted(set(drawn) - used), [], "a drawing is defined but never used")
 
     def test_missing_template_skips_the_page_without_failing(self):
         db = self.db()
